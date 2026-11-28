@@ -1163,7 +1163,7 @@ I also tried making an animation, but it turned out really glitchy, so I ditched
 
 ## _Time Spent: 5h_
 
-# 2026.11.22: Leting AI loose on my project
+# 2026.11.22: Letting AI loose on my project
 
 After I asked opencode to look into CE certification, and how my project would hold up, it also discovered a part number error, which would have made my wireless module not have an integrated antenna, making it completely dysfunctional. 
 
@@ -1192,3 +1192,35 @@ I'm still working through what is actually real and what is actually garbage, bu
 ![claude review](https://cdn.hackclub.com/01a20529-1b06-7790-af79-1d9d89eccf6d/image.png)
 
 ## _Time Spent: 1.5h_
+
+# 2026.11.28: Fixing all the stuff that Claude pointed out
+
+Turns out, most of the stuff it found wasn't bs. Here is what I fixed
+
+## Touchpad
+
+Turns out, my touchpad IC only supports a 6Rx and 7Tx channel configuration, I had a 7Rx and 6Tx config. So I had to reroute the whole touchpad. There were also some shenanigans with how you have to assign these channels to different pins groups, but that was a relatively easy fix.
+
+![new touchpad](https://cdn.hackclub.com/01a2223a-f91e-78ee-b460-2af730386197/image.png)
+
+## VBUS trace too thin
+
+I used a 0.8mm trace that was 88mm long on an internal pwr plane to get vbus from the usb connector to the BMS. At 2A this would have been really bad, I would have lost 1W with this trace. So i replaced it with a larger copper pour.
+
+![pwr pour](https://cdn.hackclub.com/01a2223e-3562-721b-a266-05635da5257b/image.png)
+
+## Display com inversion
+
+I planned to use software com inversion for my MIP LCD, but this would have meant that I couldn't display images while the MPU was in sleep mode. So now, I added the option to use external com inversion, with one of the clock output pins of the MPU, this way the MPU can go into light sleep while still displaying stuff.
+
+![new display schematic](https://cdn.hackclub.com/01a22261-5faf-7174-ba7d-151defd2672e/image.png)
+
+## Other stuff
+
+I fixed a bunch of small stuff, like silkscreen, or routing.
+
+## Conclusion
+
+Claude is really powerful, but you still have to know hardware to filter out some of the bs it spits out. From now on I'll probably let claude check all of my PCBs after i'm finished with them
+
+## _Time Spent: 5h_
