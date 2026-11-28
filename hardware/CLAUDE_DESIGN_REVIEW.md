@@ -1,12 +1,13 @@
 # Meko v3: Hardware Design Review
 
-*Review date: 2026-11-22; updated 2026-11-27 with the owner's later fixes and design decisions (see "Resolved since the review" and "Accepted by design"). Covers the main board (`hardware/pcb`) and the touchpad board (`hardware/pcb_touchpad`) as they stood in the working tree after the owner's two fixes: the WiFi SDMMC pull-ups moved to the correct rail, and C123 (10 µF) added on the BQ25640 BAT pin.*
+*Review date: 2026-11-22; updated 2026-11-27 with the owner's later fixes and design decisions (see "Resolved since the review" and "Accepted by design"); combined on 2026-11-28 with an independent second review (see "Second independent review"). Covers the main board (`hardware/pcb`) and the touchpad board (`hardware/pcb_touchpad`) as they stood in the working tree after the owner's two fixes: the WiFi SDMMC pull-ups moved to the correct rail, and C123 (10 µF) added on the BQ25640 BAT pin.*
 
 ## How this review was done
 
 - `kicad-cli` (KiCad 10.0.8) exported the netlist, ERC, DRC (with schematic parity) and BOM for both boards. Every IC connection was checked pin-by-pin against the manufacturer datasheet: Microchip SAMA7D65 and MCP16502, TI BQ25640, TPS7A20, TAC5212 and DRV2605L, Micron MT41K256M16TW, u-blox MAYA-W3, ST ECMF02, Sharp LS022B7DH03, Azoteq IQS7211E, and Molex/HRO connectors. Reference designs (SAMA7D65 Curiosity) were used where datasheets left room for interpretation.
 - Layout was checked with scripts that parse `meko.kicad_pcb`: DDR lengths with via barrels, trace widths and copper weight on power nets, via statistics, and keep-outs. Results were compared against JLCPCB's 6-layer 0.8 mm (JLC06081H-1080) capabilities.
 - Six domain reviewers worked in parallel; a separate reviewer then checked their findings for errors.
+- **Second review (2026-11-28):** an independent, from-scratch review of commit `c9160b5` by six new domain reviewers and two verifiers, who did not see this document. Where it repeated an existing finding, it is recorded as a note under that finding. Where it brought new evidence, the old finding's severity was raised (marked in the finding). Genuinely new items are in the section *Second independent review: new findings* with an `R2-` prefix.
 - No project files were modified.
 - Paths starting with `SCR/` point to the reviewer's temporary working directory (kicad-cli exports, downloaded datasheets, analysis scripts). They are not in the repo; regenerate the exports with `kicad-cli` if needed.
 
@@ -26,16 +27,52 @@
 
 **No CRITICAL issues were found.** Every custom symbol and footprint that was checked matches its datasheet: the SAMA7D65 343-ball map (all balls), MAYA-W386, BQ25640, MCP16502, ECMF02, DDR3L FBGA-96, and the TAC5212 pin numbering. All DDR3L connections are valid. Every SoC pin-mux assignment is legal and sits on a correctly powered I/O bank. Both FPC cables are pin-1 to pin-1, checked in the 3D assembly. The board can be fabricated at JLC as drawn: through-vias only, 0.3/0.15 mm vias, 0.65 mm BGA fanout without via-in-pad.
 
-Finding count: 18 MEDIUM, 52 LOW, 18 INFO, 13 RESOLVED, 2 ACCEPTED (some issues appear under more than one area; see the duplicates table).
+Finding count: 2 HIGH, 23 MEDIUM, 61 LOW, 22 INFO, 14 RESOLVED, 2 ACCEPTED (some issues appear under more than one area; see the duplicates table).
+
+### Second independent review (2026-11-28): what changed
+
+- **Confirmed:** no CRITICAL issues. All custom symbols and footprints are correct, including the new TI land pattern for IC3 and the 6 Rx × 7 Tx touchpad assignment. The pin-mux is legal, both FPCs are pin-1 to pin-1, and the I2C map has no conflicts.
+- **Raised to HIGH:** PWR-05 / SAMA-02. The MCP16502AB LDO2 (+1V8) is not only off by default; its default voltage code is **3.3 V**, so enabling it without first writing 1.8 V would over-volt the 1.8 V I/O and the MAYA (absolute maximum 2.2 V).
+- **Raised to MEDIUM:**
+  - PWR-10: PMID capacitor.
+  - CON-06: internal SD card-detect polarity.
+  - CON-08: WL_EN/BT_EN floating at 0.47–0.82 V.
+  - BTN-02: Linux cannot see the power key.
+- **Resolved:** AUD-10. The 2.5 mm balanced pin-out matches the Astell&Kern convention.
+- **New (21 items, `R2-` IDs):** most notable:
+  - R2-LAY-03 (MEDIUM): LCSC stock risk.
+  - R2-PWR-06 (MEDIUM): MAX17260 GND placement; this contradicts PWR-16 and needs verification.
+  - R2-AUD-02 (MEDIUM): jack-detect limitations.
+  - R2-LAY-12 (LOW): optional ESD parts have no footprints.
+  - R2-SAMA-03 (LOW): R6 value vs part number.
+  - R2-SAMA-04 (LOW): JTAGSEL high side.
+  - R2-SAMA-05 (LOW): vias overlapping BGA pads.
+
+### Open items to fix before ordering
+
+1. **PWR-05 / SAMA-02 (HIGH)**: +1V8 from LDO2 (default off, default 3.3 V). Either add a dedicated 1.8 V LDO enabled from the 3V3 power-good, or commit to pinning LDO2 to 1.8 V in every boot stage (device tree `regulator-min/max-microvolt = <1800000>`, U-Boot, bring-up scripts).
+2. **DISP-01 (in progress)**: finish the EXTMODE/EXTCOMIN rework:
+   - Delete the GND stub 0.05 mm from J8 pad 8.
+   - Connect the IC3 pin 12 GND stub to the pad.
+   - Decide JP4's default; Bridged12 means SPI-VCOM mode.
+   - Rename JP4's value.
+3. **CON-08 (MEDIUM)**: add 10 kΩ pull-downs on WL_EN and BT_EN.
+4. **R2-LAY-03 (MEDIUM)**: re-check LCSC/JLC stock: C29266 (1 µF) showed 0 and C668346 (0201 100 nF, 76 per board) about 160 on 2026-11-28. Pick alternates if needed.
+5. **R2-SAMA-03 (LOW)**: make R6's Value, MPN and LCSC agree.
+6. Optional: **R2-LAY-12**, place DNP footprints for the USB VBUS/CC ESD diodes so they can be fitted later.
 
 ### Before generating gerbers
 
-All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/LOW items are optional improvements (see the table below). Before exporting production files:
-
-1. **Refill all zones (B) and save.** As of 2026-11-27 the saved fill is stale after the IC3 rework: DRC on the saved file shows 18 zero-clearance items, including a `/Audio/LEFT-` via and several GND vias touching the In1/In3/In4 GND planes and the In2 +3V3 (`VSYS_3`) plane. In gerbers made from the saved fill these would be **real shorts**. A refill-then-DRC run on a copy removes all of them (the only 0.000 mm items left are the QR-code silkscreen over two vias, LAY-13) and also clears 8 of the 28 hole-clearance items.
-2. Re-run DRC with schematic parity and confirm 0 unconnected and 0 parity issues. Both were 0 on 2026-11-27.
-3. Order the 6-layer board with via-in-pad epoxy fill and cap, which JLC includes for 6+ layers (LAY-17, AUD-02 note).
-4. Check the firmware items recorded under *Accepted by design* and in the resolved notes (AUD-01 `bias-disable`, TP-01 RxTxMapping) are tracked for bring-up.
+1. **Refill all zones (B) and save.** As of 2026-11-28 the saved fill is stale again after the display/codec rework: DRC on the saved file shows 16 zero-clearance items and 10 extra hole-clearance items. A refill on a copy clears all of them except the QR-code silkscreen. Gerbers made from a stale fill can contain **real shorts**.
+2. Re-run DRC with schematic parity and confirm **0 unconnected** (1 on 2026-11-28, the IC3 pin 12 stub) and 0 parity issues.
+3. Order the 6-layer board with via-in-pad epoxy fill and cap, which JLC includes for 6+ layers (LAY-17, R2-SAMA-05).
+4. Track the firmware items for bring-up:
+   - *Accepted by design* (charger: `WATCHDOG = 00b`, `TS_IGNORE`, ICHG).
+   - AUD-01 `bias-disable`.
+   - TP-01 RxTxMapping.
+   - PWR-05 1.8 V pinning.
+   - CON-06 `non-removable`.
+   - DISP-01 ULP0 suspend and PCK3.
 
 ### Accepted by design (firmware mitigation)
 
@@ -85,26 +122,32 @@ All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/L
 
 | Severity | ID | Finding | Area |
 |---|---|---|---|
-| MEDIUM | [PWR-05](#medium-pwr-05-1v8-ldo2-is-off-at-power-up-in-the-ab-variant-so-periphery-supplies-come-up-after-vddcore) | +1V8 (LDO2) is OFF at power-up in the AB variant, so periphery supplies come up after VDDCORE | Power |
+| HIGH | [PWR-05](#high-pwr-05-1v8-ldo2-is-off-at-power-up-in-the-ab-variant-so-periphery-supplies-come-up-after-vddcore) | +1V8 (LDO2) is OFF at power-up in the AB variant, so periphery supplies come up after VDDCORE | Power |
+| HIGH | [SAMA-02](#high-sama-02-1v8-rail-mcp16502ab-ldo2-is-off-by-default-so-vddiop1-vddqspi0-and-vddsdmmc2-power-up-after-the-core) | +1V8 rail (MCP16502AB LDO2) is OFF by default, so VDDIOP1, VDDQSPI0 and VDDSDMMC2 power up after the core | SAMA7D65 SoC core |
 | MEDIUM | [PWR-06](#medium-pwr-06-3v3-and-3v3avdd-fall-out-of-regulation-at-low-battery) | 3V3 and 3V3_AVDD fall out of regulation at low battery | Power |
 | MEDIUM | [PWR-07](#medium-pwr-07-buck1-3v3-1-a-rated-load-budget-is-tight) | Buck1 (+3V3, 1 A rated) load budget is tight | Power |
 | MEDIUM | [PWR-08](#medium-pwr-08-battery-connector-jst-gh-2-pin-current-rating-vs-charge-and-discharge-current-no-reverse-polarity-protection) | Battery connector JST-GH 2-pin current rating vs charge and discharge current; no reverse-polarity protection | Power |
-| MEDIUM | [SAMA-02](#medium-sama-02-1v8-rail-mcp16502ab-ldo2-is-off-by-default-so-vddiop1-vddqspi0-and-vddsdmmc2-power-up-after-the-core) | +1V8 rail (MCP16502AB LDO2) is OFF by default, so VDDIOP1, VDDQSPI0 and VDDSDMMC2 power up after the core | SAMA7D65 SoC core |
+| MEDIUM | [PWR-10](#medium-pwr-10-pmid-capacitor-10-f-0402-63-v) | PMID capacitor: 10 µF 0402, 6.3 V | Power |
 | MEDIUM | [SAMA-04](#medium-sama-04-bulk-decoupling-near-the-soc-is-below-the-datasheet-minimum-and-microchip-guidance-vddin33-vddutmii-vddioddr-vddcore) | Bulk decoupling near the SoC is below the datasheet minimum and Microchip guidance (VDDIN33, VDDUTMII, VDDIODDR, VDDCORE) | SAMA7D65 SoC core |
 | MEDIUM | [SAMA-05](#medium-sama-05-24-mhz-crystal-drive-level-rating-is-probably-below-the-sama7d65-oscillators-requirement-needs-verification) | 24 MHz crystal drive-level rating is probably below the SAMA7D65 oscillator's requirement (Needs verification) | SAMA7D65 SoC core |
 | MEDIUM | [CON-01](#medium-con-01-maya-3v3-supply-no-bulk-capacitance-near-the-module-single-small-via-and-the-1-a-buck-is-shared-with-both-sd-cards) | MAYA 3V3 supply: no bulk capacitance near the module, single small via, and the 1 A buck is shared with both SD cards | Connectivity |
 | MEDIUM | [CON-04](#medium-con-04-external-microsd-j7-no-esd-protection-vdd-hard-wired-to-the-system-3v3-no-load-switch-or-power-cycling) | External microSD (J7): no ESD protection, VDD hard-wired to the system +3V3 (no load switch or power cycling) | Connectivity |
 | MEDIUM | [CON-05](#medium-con-05-usb-c-vbuscc-have-no-populated-esd-protection-esd441-is-not-suitable-for-vbus) | USB-C VBUS/CC have no populated ESD protection; ESD441 is not suitable for VBUS | Connectivity |
+| MEDIUM | [CON-06](#medium-con-06-tf-008-internal-os-card-detect-switch-is-normally-closed-so-bootcd-polarity-is-inverted-from-the-sama7-low-card-present-convention) | TF-008 (internal OS card) detect switch is normally-closed, so BOOT.CD polarity is inverted from the SAMA7 "low = card present" convention | Connectivity |
+| MEDIUM | [CON-08](#medium-con-08-wlen-bten-have-no-external-pull-down-sama7-reset-default-pull-up-fights-the-modules-50-k-pull-down) | WL_EN / BT_EN have no external pull-down; SAMA7 reset-default pull-up fights the module's 50 kΩ pull-down | Connectivity |
 | MEDIUM | [AUD-03](#medium-aud-03-micbias-pin-has-no-decoupling-capacitor) | MICBIAS pin has no decoupling capacitor | Peripherals |
 | MEDIUM | [AUD-04](#medium-aud-04-no-esd-protection-on-the-user-accessible-jack-pins) | No ESD protection on the user-accessible jack pins | Peripherals |
 | MEDIUM | [AUD-05](#medium-aud-05-headset-mic-bias-low-headroom-and-dc-coupled-input-loading) | Headset mic bias: low headroom and DC-coupled input loading | Peripherals |
 | MEDIUM | [DISP-01](#medium-disp-01-vcom-com-inversion-mode-is-hard-wired-to-serial-but-this-panel-needs-57-hz-inversion) | VCOM (COM inversion) mode is hard-wired to serial, but this panel needs ≥57 Hz inversion | Peripherals |
 | MEDIUM | [TP-02](#medium-tp-02-iqs7211e-decoupling-below-azoteq-requirements) | IQS7211E decoupling below Azoteq requirements | Peripherals |
+| MEDIUM | [BTN-02](#medium-btn-02-power-key-runtime-events-are-hard-to-use-from-linux) | Power-key runtime events are hard to use from Linux | Peripherals |
 | MEDIUM | [LAY-03](#medium-lay-03-jlc-standard-pcba-needs-edge-rails-and-fiducials-and-parts-overhang-every-edge) | JLC Standard PCBA needs edge rails and fiducials, and parts overhang every edge | Layout, DRC & manufacturability |
 | MEDIUM | [LAY-05](#medium-lay-05-maya-w386-antenna-keep-out-is-correct-but-large-and-metal-parts-sit-inside-u-bloxs-10-mm-zone) | MAYA-W386 antenna: keep-out is correct, but large and metal parts sit inside u-blox's 10 mm zone | Layout, DRC & manufacturability |
 | MEDIUM | [LAY-06](#medium-lay-06-four-ics-have-no-lcsc-part-number) | Four ICs have no LCSC part number | Layout, DRC & manufacturability |
+| MEDIUM | [R2-PWR-06](#medium-r2-pwr-06-max17260-tdfn-gndep-tied-to-system-ground-while-the-datasheet-layout-ties-gnd-to-the-cell-side-with-cspl-csn-is-not-a-kelvin-trace-needs-verification) | MAX17260 TDFN GND/EP tied to system ground, while the datasheet layout ties GND to the cell side (with CSPL); CSN is not a Kelvin trace (Needs verification) | New (2nd review): Power |
+| MEDIUM | [R2-AUD-02](#medium-r2-aud-02-jack-detect-only-works-while-the-codec-outputs-are-biased-is-not-interrupt-capable-and-the-25-mm-detect-depends-on-how-out2m-is-configured) | Jack detect only works while the codec outputs are biased, is not interrupt-capable, and the 2.5 mm detect depends on how OUT2M is configured | New (2nd review): Peripherals |
+| MEDIUM | [R2-LAY-03](#medium-r2-lay-03-stock-risk-several-bom-parts-show-0-or-low-stock-at-lcsc) | Stock risk: several BOM parts show 0 or low stock at LCSC | New (2nd review): Layout, DRC & manufacturability |
 | LOW | [PWR-09](#low-pwr-09-charger-defaults-and-otg-need-software-legacy-chargers-are-limited-to-500-ma) | Charger defaults and OTG need software; legacy chargers are limited to 500 mA | Power |
-| LOW | [PWR-10](#low-pwr-10-pmid-capacitor-10-f-0402-63-v) | PMID capacitor: 10 µF 0402, 6.3 V | Power |
 | LOW | [PWR-11](#low-pwr-11-new-bat-capacitor-c123-meets-the-datasheet-small-dc-bias-caveat-re-check-of-owners-fix) | New BAT capacitor C123: meets the datasheet, small DC-bias caveat (re-check of owner's fix) | Power |
 | LOW | [PWR-12](#low-pwr-12-few-thermal-vias-under-u4) | Few thermal vias under U4 | Power |
 | LOW | [PWR-13](#low-pwr-13-c126-100-nf-on-nstrt-makes-the-pmic-auto-start-whenever-vsys-ramps-from-0) | C126 (100 nF on nSTRT) makes the PMIC auto-start whenever VSYS ramps from 0 | Power |
@@ -125,9 +168,7 @@ All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/L
 | LOW | [DDR-08](#low-ddr-08-bulk-decoupling-on-1v35ddr-is-thinner-than-the-microchip-reference) | Bulk decoupling on +1V35_DDR is thinner than the Microchip reference | DDR3L memory |
 | LOW | [DDR-09](#low-ddr-09-u2-footprint-library-not-registered-symbol-is-a-modified-copy-of-the-kicad-library) | U2 footprint library not registered; symbol is a modified copy of the KiCad library | DDR3L memory |
 | LOW | [DDR-10](#low-ddr-10-ddra15-not-routed-to-u2m7-no-drop-in-8-gb-option) | DDR_A15 not routed to U2.M7 (no drop-in 8 Gb option) | DDR3L memory |
-| LOW | [CON-06](#low-con-06-tf-008-internal-os-card-detect-switch-is-normally-closed-so-bootcd-polarity-is-inverted-from-the-sama7-low-card-present-convention) | TF-008 (internal OS card) detect switch is normally-closed, so BOOT.CD polarity is inverted from the SAMA7 "low = card present" convention | Connectivity |
 | LOW | [CON-07](#low-con-07-sd-slots-are-33-v-only-no-uhs-i-sdmmcx1v8sel-not-used) | SD slots are 3.3 V-only (no UHS-I); SDMMCx_1V8SEL not used | Connectivity |
-| LOW | [CON-08](#low-con-08-wlen-bten-have-no-external-pull-down-sama7-reset-default-pull-up-fights-the-modules-50-k-pull-down) | WL_EN / BT_EN have no external pull-down; SAMA7 reset-default pull-up fights the module's 50 kΩ pull-down | Connectivity |
 | LOW | [CON-09](#low-con-09-pcmmclk-is-wired-to-i2smcc0mck-so-two-outputs-share-one-net) | PCM_MCLK is wired to I2SMCC0_MCK, so two outputs share one net | Connectivity |
 | LOW | [CON-10](#low-con-10-wifi-sdio-details-strappull-up-values-skew-no-series-r-option) | WiFi SDIO details: strap/pull-up values, skew, no series-R option | Connectivity |
 | LOW | [CON-11](#low-con-11-antenna-feed-has-no-pi-network0-option-a-gnd-track-touches-the-rf-keep-out) | Antenna feed has no pi-network/0 Ω option; a GND track touches the RF keep-out | Connectivity |
@@ -143,7 +184,6 @@ All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/L
 | LOW | [DISP-03](#low-disp-03-3v3-tolerance-vs-the-ls022b7dh03-recommended-range) | +3V3 tolerance vs. the LS022B7DH03 recommended range | Peripherals |
 | LOW | [DISP-04](#low-disp-04-scssclk-are-pulled-high-by-the-sama7-reset-pull-ups-during-boot) | SCS/SCLK are pulled high by the SAMA7 reset pull-ups during boot | Peripherals |
 | LOW | [BTN-01](#low-btn-01-sidevolume-buttons-no-esd-protection-or-rc-filter-wake-capability-is-limited) | Side/volume buttons: no ESD protection or RC filter; wake capability is limited | Peripherals |
-| LOW | [BTN-02](#low-btn-02-power-key-runtime-events-are-hard-to-use-from-linux) | Power-key runtime events are hard to use from Linux | Peripherals |
 | LOW | [TP-03](#low-tp-03-iqs7211e-qnr-exposed-corner-gnd-pads-sit-over-the-col7-and-3v3-tracks) | IQS7211E-QNR exposed corner GND pads sit over the COL7 and +3V3 tracks | Peripherals |
 | LOW | [MECH-01](#low-mech-01-j9-ffc-slot-is-very-tight-on-one-side-needs-verification) | J9 FFC slot is very tight on one side (Needs verification) | Peripherals |
 | LOW | [SI-01](#low-si-01-asi-and-spi-lines-have-no-source-termination) | ASI and SPI lines have no source termination | Peripherals |
@@ -155,6 +195,19 @@ All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/L
 | LOW | [LAY-12](#low-lay-12-bom-hygiene-stale-fields-trailing-spaces-extended-part-fees) | BOM hygiene: stale fields, trailing spaces, extended-part fees | Layout, DRC & manufacturability |
 | LOW | [LAY-13](#low-lay-13-silkscreen-thin-strokes-missing-font-qr-over-vias) | Silkscreen: thin strokes, missing font, QR over vias | Layout, DRC & manufacturability |
 | LOW | [LAY-14](#low-lay-14-board-setup-rule-values-looser-or-stricter-than-jlc) | Board-setup rule values looser or stricter than JLC | Layout, DRC & manufacturability |
+| LOW | [R2-PWR-10](#low-r2-pwr-10-22-f-060310-v-output-caps-lose-50-at-33-v-vddcpu-total-effective-capacitance-is-near-the-22-f-minimum) | 22 µF 0603/10 V output caps lose ~50 % at 3.3 V; VDDCPU total effective capacitance is near the 22 µF minimum | New (2nd review): Power |
+| LOW | [R2-PWR-11](#low-r2-pwr-11-only-one-sys-capacitor-near-the-charger) | Only one SYS capacitor near the charger | New (2nd review): Power |
+| LOW | [R2-PWR-12](#low-r2-pwr-12-battery-current-path-vias-are-small) | Battery current path vias are small | New (2nd review): Power |
+| LOW | [R2-PWR-14](#low-r2-pwr-14-pwrhldlpm-driven-from-the-18-v-vbat-domain) | PWRHLD/LPM driven from the 1.8 V VBAT domain | New (2nd review): Power |
+| LOW | [R2-SAMA-03](#low-r2-sama-03-r6-hhsrtune-value-is-5k62-but-its-mpn-and-lcsc-part-are-56-k) | R6 (HHSRTUNE) Value is 5k62, but its MPN and LCSC part are 5.6 kΩ | New (2nd review): SAMA7D65 SoC core |
+| LOW | [R2-SAMA-04](#low-r2-sama-04-jtagsel-jumper-jp1-high-side-is-tied-to-1v8battcpu-instead-of-vbatsama) | JTAGSEL jumper JP1 "high" side is tied to +1V8_BATT_CPU instead of +VBAT_SAMA | New (2nd review): SAMA7D65 SoC core |
+| LOW | [R2-SAMA-05](#low-r2-sama-05-six-vias-overlap-bga-ball-pads-the-drill-edge-sits-at-the-edge-of-the-mask-opening) | Six vias overlap BGA ball pads; the drill edge sits at the edge of the mask opening | New (2nd review): SAMA7D65 SoC core |
+| LOW | [R2-CON-13](#low-r2-con-13-external-slot-j7-xyeconn-tf-015-card-detect-switch-type-not-stated-in-the-data-sheet-needs-verification) | External slot (J7, XYECONN TF-015) card-detect switch type not stated in the data sheet (Needs verification) | New (2nd review): Connectivity |
+| LOW | [R2-AUD-05](#low-r2-aud-05-the-2-vrms-claim-only-holds-for-high-impedance-balanced-loads-the-35-mm-output-is-limited-to-1-vrms) | The 2 Vrms claim only holds for high-impedance balanced loads; the 3.5 mm output is limited to 1 Vrms | New (2nd review): Peripherals |
+| LOW | [R2-TP-02](#low-r2-tp-02-no-series-resistors-on-the-iqs7211e-rxtx-lines) | No series resistors on the IQS7211E Rx/Tx lines | New (2nd review): Peripherals |
+| LOW | [R2-TP-04](#low-r2-tp-04-drv2605l-reg-and-vdd-capacitor-placement) | DRV2605L REG and VDD capacitor placement | New (2nd review): Peripherals |
+| LOW | [R2-LAY-12](#low-r2-lay-12-dnp-option-parts-have-no-footprint-on-the-pcb-cannot-be-fitted-later) | DNP option parts have no footprint on the PCB (cannot be fitted later) | New (2nd review): Layout, DRC & manufacturability |
+| LOW | [R2-LAY-14](#low-r2-lay-14-j2-swd-header-inner-plane-copper-is-0275-mm-from-the-pth-hole-wall) | J2 (SWD header) inner-plane copper is 0.275 mm from the PTH hole wall | New (2nd review): Layout, DRC & manufacturability |
 | INFO | [PWR-17](#info-pwr-17-mcp16502-power-stage-layout) | MCP16502 power-stage layout | Power |
 | INFO | [PWR-18](#info-pwr-18-minor) | Minor | Power |
 | INFO | [SAMA-12](#info-sama-12-other-observations) | Other observations | SAMA7D65 SoC core |
@@ -166,29 +219,33 @@ All HIGH findings are now resolved or accepted by design. The remaining MEDIUM/L
 | INFO | [CON-16](#info-con-16-antenna-placement-versus-housing-needs-mechanical-verification) | Antenna placement versus housing (needs mechanical verification) | Connectivity |
 | INFO | [CON-17](#info-con-17-housekeeping) | Housekeeping | Connectivity |
 | INFO | [HAP-01](#info-hap-01-haptics-implementation) | Haptics implementation | Peripherals |
-| INFO | [AUD-10](#info-aud-10-25-mm-balanced-pin-out-convention) | 2.5 mm balanced pin-out convention | Peripherals |
 | INFO | [TP-04](#info-tp-04-touchpad-drc-items-scrtouchdrcrpt-real-or-not) | Touchpad DRC items (SCR/touch/drc.rpt): real or not | Peripherals |
 | INFO | [LAY-15](#info-lay-15-courtyard-overlaps-involve-only-test-pads) | Courtyard overlaps involve only test pads | Layout, DRC & manufacturability |
 | INFO | [LAY-16](#info-lay-16-bga-land-and-solder-mask) | BGA land and solder mask | Layout, DRC & manufacturability |
 | INFO | [LAY-17](#info-lay-17-via-in-pad-on-qfn-thermal-pads-order-with-epoxy-fill-and-cap) | Via-in-pad on QFN thermal pads: order with epoxy fill and cap | Layout, DRC & manufacturability |
 | INFO | [LAY-18](#info-lay-18-assembly-plan-notes) | Assembly plan notes | Layout, DRC & manufacturability |
 | INFO | [LAY-19](#info-lay-19-touchpad-board-scrtouchdrcrpt-no-real-errors) | Touchpad board (SCR/touch/drc.rpt): no real errors | Layout, DRC & manufacturability |
-| RESOLVED | [LAY-01](#resolved-lay-01-3v31v8-short-at-r35-and-the-5-1v8-unconnected-items-wifi-sdmmc-pull-ups-fixed-verified) | +3V3/+1V8 short at R35 and the 5 × +1V8 unconnected items (WiFi SDMMC pull-ups): fixed, verified | Layout, DRC & manufacturability |
+| INFO | [R2-SAMA-09](#info-r2-sama-09-debug-uart-net-names-are-from-the-adapters-point-of-view) | Debug UART net names are from the adapter's point of view | New (2nd review): SAMA7D65 SoC core |
+| INFO | [R2-SAMA-10](#info-r2-sama-10-hhsrtune-value-the-datasheet-contradicts-itself-and-the-design-follows-curiosity) | HHSRTUNE value: the datasheet contradicts itself, and the design follows Curiosity | New (2nd review): SAMA7D65 SoC core |
+| INFO | [R2-DDR-07](#info-r2-ddr-07-minor-reference-plane-gaps-where-traces-pass-foreign-through-vias) | Minor reference-plane gaps where traces pass foreign through-vias | New (2nd review): DDR3L memory |
+| INFO | [R2-DDR-09](#info-r2-ddr-09-pad-to-die-package-delays-not-included) | Pad-to-die (package) delays not included | New (2nd review): DDR3L memory |
+| INFO | [R2-CON-16](#info-r2-con-16-usb-c-receptacle-position-relative-to-the-board-edge) | USB-C receptacle position relative to the board edge | New (2nd review): Connectivity |
 | RESOLVED | [PWR-02](#resolved-pwr-02-nstrto-wkup0-pulled-to-a-divided-vsys-overdrives-a-vbat-domain-18-v-pin-and-drains-current-when-off) | nSTRTO → WKUP0 pulled to a divided VSYS: overdrives a VBAT-domain (1.8 V) pin and drains current when off | Power |
-| RESOLVED | [SAMA-01](#resolved-sama-01-wkup0-vbat-domain-pulled-up-from-vsys-over-voltage-current-injection-into-vbat-and-possible-spurious-pmic-start) | WKUP0 (VBAT domain) pulled up from +VSYS: over-voltage, current injection into VBAT and possible spurious PMIC start | SAMA7D65 SoC core |
-| RESOLVED | [AUD-01](#resolved-aud-01-headphone-jack-detect-det35mm-det25mm-never-gives-a-valid-logic-level) | Headphone jack detect (~DET_3.5mm / ~DET_2.5mm) never gives a valid logic level | Peripherals |
-| RESOLVED | [TP-01](#resolved-tp-01-touchpad-electrode-assignment-7-rx-x-6-tx-exceeds-the-iqs7211es-21-cycle-limit) | Touchpad electrode assignment (7 Rx x 6 Tx) exceeds the IQS7211E's 21-cycle limit | Peripherals |
 | RESOLVED | [PWR-04](#resolved-pwr-04-vbus-route-88-mm-of-08-mm-trace-on-15-m-inner-copper-in2-plus-20-mm-on-bcu) | VBUS route: ~88 mm of 0.8 mm trace on 15 µm inner copper (In2) plus ~20 mm on B.Cu | Power |
-| RESOLVED | [CON-03](#resolved-con-03-vbus-path-88-mm-of-08-mm-trace-on-in2-15-m-cu-bq25640-defaults-will-push-about-2-a-through-it) | VBUS path: 88 mm of 0.8 mm trace on In2 (15 µm Cu); BQ25640 defaults will push about 2 A through it | Connectivity |
-| RESOLVED | [LAY-04](#resolved-lay-04-vbus-path-is-108-mm-of-08-mm-track-mostly-on-05-oz-inner-copper) | VBUS path is 108 mm of 0.8 mm track, mostly on 0.5 oz inner copper | Layout, DRC & manufacturability |
+| RESOLVED | [SAMA-01](#resolved-sama-01-wkup0-vbat-domain-pulled-up-from-vsys-over-voltage-current-injection-into-vbat-and-possible-spurious-pmic-start) | WKUP0 (VBAT domain) pulled up from +VSYS: over-voltage, current injection into VBAT and possible spurious PMIC start | SAMA7D65 SoC core |
 | RESOLVED | [SAMA-03](#resolved-sama-03-vddout25-output-capacitance-exceeds-the-regulators-stable-range) | VDDOUT25 output capacitance exceeds the regulator's stable range | SAMA7D65 SoC core |
-| RESOLVED | [DDR-01](#resolved-ddr-01-odt-net-is-not-length-matched-1813-mm-vs-4143-mm-addrctl-target-and-still-has-the-pre-jlc-0115-mm-width) | ODT net is not length-matched (18.13 mm vs 41–43 mm addr/ctl target) and still has the pre-JLC 0.115 mm width | DDR3L memory |
 | RESOLVED | [SAMA-06](#resolved-sama-06-sdmmc2cal-and-qspi0cal-use-the-33-v-calibration-resistor-value-on-18-v-banks) | SDMMC2_CAL and QSPI0_CAL use the 3.3 V calibration resistor value on 1.8 V banks | SAMA7D65 SoC core |
+| RESOLVED | [DDR-01](#resolved-ddr-01-odt-net-is-not-length-matched-1813-mm-vs-4143-mm-addrctl-target-and-still-has-the-pre-jlc-0115-mm-width) | ODT net is not length-matched (18.13 mm vs 41–43 mm addr/ctl target) and still has the pre-JLC 0.115 mm width | DDR3L memory |
 | RESOLVED | [CON-02](#resolved-con-02-sdmmc2-wifi-18-v-calibration-resistor-r10-16k9-the-data-sheet-requires-20-k-for-18-v) | SDMMC2 (WiFi, 1.8 V) calibration resistor R10 = 16k9; the data sheet requires 20 kΩ for 1.8 V | Connectivity |
+| RESOLVED | [CON-03](#resolved-con-03-vbus-path-88-mm-of-08-mm-trace-on-in2-15-m-cu-bq25640-defaults-will-push-about-2-a-through-it) | VBUS path: 88 mm of 0.8 mm trace on In2 (15 µm Cu); BQ25640 defaults will push about 2 A through it | Connectivity |
+| RESOLVED | [AUD-01](#resolved-aud-01-headphone-jack-detect-det35mm-det25mm-never-gives-a-valid-logic-level) | Headphone jack detect (~DET_3.5mm / ~DET_2.5mm) never gives a valid logic level | Peripherals |
 | RESOLVED | [AUD-02](#resolved-aud-02-tac5212-footprint-has-no-pads-for-the-four-corner-vss-pins-a1-a4-and-its-ep-is-larger-than-the-packages-exposed-pad-needs-verification-with-ti) | TAC5212 footprint has no pads for the four corner VSS pins (A1-A4), and its EP is larger than the package's exposed pad (Needs verification with TI) | Peripherals |
+| RESOLVED | [TP-01](#resolved-tp-01-touchpad-electrode-assignment-7-rx-x-6-tx-exceeds-the-iqs7211es-21-cycle-limit) | Touchpad electrode assignment (7 Rx x 6 Tx) exceeds the IQS7211E's 21-cycle limit | Peripherals |
+| RESOLVED | [AUD-10](#resolved-aud-10-25-mm-balanced-pin-out-convention) | 2.5 mm balanced pin-out convention | Peripherals |
+| RESOLVED | [LAY-01](#resolved-lay-01-3v31v8-short-at-r35-and-the-5-1v8-unconnected-items-wifi-sdmmc-pull-ups-fixed-verified) | +3V3/+1V8 short at R35 and the 5 × +1V8 unconnected items (WiFi SDMMC pull-ups): fixed, verified | Layout, DRC & manufacturability |
+| RESOLVED | [LAY-04](#resolved-lay-04-vbus-path-is-108-mm-of-08-mm-track-mostly-on-05-oz-inner-copper) | VBUS path is 108 mm of 0.8 mm track, mostly on 0.5 oz inner copper | Layout, DRC & manufacturability |
 | ACCEPTED | [PWR-01](#accepted-pwr-01-battery-ts-pin-floating-no-thermistor-anywhere-charging-depends-on-software-and-has-no-temperature-protection) | Battery TS pin floating, no thermistor anywhere; charging depends on software and has no temperature protection | Power |
 | ACCEPTED | [PWR-03](#accepted-pwr-03-charger-inductor-l2-dfe252012p-2r2m-undersized-and-at-the-top-of-the-allowed-l-range) | Charger inductor L2 (DFE252012P-2R2M) undersized and at the top of the allowed L range | Power |
-
 
 ---
 
@@ -228,6 +285,9 @@ Reviewed: the regenerated netlist, components_by_sheet, nets and drc (22 Nov 22:
 > - **Bring-up check:** confirm the charger keeps its registers, powered from the battery, while the SoC is off, so the settings persist across shutdowns.
 >
 > *Original severity: HIGH. The original finding is kept below for reference.*
+>
+> **Second review (2026-11-28), `PWR-01` [HIGH]:** No battery thermistor; charger TS pin floating, so charging and OTG depend on software and JEITA protection is lost. Status unchanged: **accepted by design**. The second review was independent and did not know about this decision.
+
 **Where:** U4 pin 10 TS = `unconnected-(U4-TS-Pad10)`; U4 pin 7 NC/REGTS unconnected; BT1 is a 2-pin JST GH (no NTC wire); U5 TH (pin 1) tied to +BATT.
 **Issue:**
 - Nothing measures battery temperature: the charger TS pin floats and the fuel-gauge TH is strapped to BATT.
@@ -254,6 +314,7 @@ Reviewed: the regenerated netlist, components_by_sheet, nets and drc (22 Nov 22:
 > **✅ Resolved (2026-11-27):** R58 was removed and R20 (now 100 k) goes from `~WKUP` to `+VBAT_SAMA` (the VBAT net), as on the Curiosity. Verified in the netlist (`/Power/~{WKUP}`: IC1.7 nSTRTO, R20 100 k, TP22, U1.A8 WKUP0). The important part was moving the pull-up to VBAT and removing R58. The 10 k → 100 k change is secondary: it cuts the current drawn from VBAT while nSTRTO pulls low (180 µA → 18 µA) and is still far stronger than WKUP0's leakage.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** `/Power/~{WKUP}`: IC1.7 nSTRTO, R20 10 k to +VSYS, R58 47 k to GND, U1.A8 WKUP0, TP22.
 **Issue:**
 - WKUP0 is powered from VBAT (SAMA7D65 pin table, ball A8, "VBAT"). VBAT is +1V8_BATT_CPU = MCP16502 LDO1 = 1.8 V (JP2 bridged 1-2).
@@ -286,6 +347,9 @@ Reviewed: the regenerated netlist, components_by_sheet, nets and drc (22 Nov 22:
 > **If revisited:** a 1 µH, I_sat ≥ 4 A, DCR ≤ 30 mΩ inductor gives ~0.64 A of ripple, inside TI's 20–40 % recommendation. TI characterised the chip with Murata DFE322520F-1R0M=P2 (1210 footprint; rating to confirm).
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+>
+> **Second review (2026-11-28), `PWR-02` [MEDIUM]:** Charger default currents exceed the L2 inductor rating and the JST-GH battery connector rating. Status unchanged: **accepted by design** (software ICHG limit; see PWR-01/PWR-03 notes).
+
 **Where:** L2 between /Power/SW and +VSYS.
 **Issue:**
 - DFE252012P-2R2M=P2 is rated Isat ≈ 2.6 A, Itemp 2.2 A, DCR 84 mΩ max. MCP16502 Table 5-1 lists it at 2.2 A; distributors list 2.6 A.
@@ -315,6 +379,7 @@ Reviewed: the regenerated netlist, components_by_sheet, nets and drc (22 Nov 22:
 > **✅ Resolved (2026-11-27):** VBUS now goes J3 → 6 vias → a copper pour on In2 ("VBUS PWR", 336 mm², narrowest point 1.7 mm near y ≈ 168.7 mm) → 3 vias at TP47 → a 1.25 mm B.Cu trace (~20 mm) → 3 vias → U4. Resistance calculated from the saved zone fill (inner copper 15.2 µm, outer 35 µm): pour ≈ 21 mΩ (2-D solve on the actual pour shape), 1.25 mm trace ≈ 8 mΩ, connector stubs ≈ 2–3 mΩ, vias ≈ 1–2 mΩ, so **≈ 33 mΩ total, against ≈ 140 mΩ before**. That is about 65 mV / 0.13 W at 2 A and 0.1 V / 0.3 W at 3 A. **Minor:** each transition has 3 × 0.3/0.15 mm vias, about 1 A per via at 3 A; a fourth via per transition adds margin. Widen the 1.7 mm neck if convenient. Refill zones before generating gerbers.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** VBUS from J3 (≈190, 194) to U4.2 (170.4, 136.3).
 - In2.Cu: 0.8 mm wide, 87.9 mm long.
 - B.Cu: 0.8 mm wide, 20.3 mm long; plus 0.6 mm wide, 7.6 mm long.
@@ -335,8 +400,13 @@ Reviewed: the regenerated netlist, components_by_sheet, nets and drc (22 Nov 22:
 
 > **Reviewer note:** I recomputed the resistance: ρL/(w·t) = 1.72e-8 × 87.9 mm / (0.8 mm × 15.2 µm) = 0.124 Ω on In2, plus about 0.019 Ω on B.Cu, for about 0.14 Ω in total. That confirms the numbers above. **Downgraded HIGH → MEDIUM** to match the duplicates CON-03 and LAY-04. The consequence is heat, plus VINDPM folding the input current back, so charging is slower. Nothing fails outright, and a software cap on IINDPM is a full workaround.
 
-#### [MEDIUM] PWR-05 +1V8 (LDO2) is OFF at power-up in the AB variant, so periphery supplies come up after VDDCORE
-> **Update (2026-11-27):** see the update under SAMA-02. Probably less severe than stated, and merging the rails or linking them with a resistor is not recommended.
+#### [HIGH] PWR-05 +1V8 (LDO2) is OFF at power-up in the AB variant, so periphery supplies come up after VDDCORE
+> **Update (2026-11-27), superseded on 2026-11-28 (default VSET is 3.3 V, see below):** see the update under SAMA-02. Probably less severe than stated, and merging the rails or linking them with a resistor is not recommended.
+>
+> **Second review (2026-11-28), `PWR-03` [HIGH]:** +1V8 I/O rail comes from LDO2, which is OFF by default on MCP16502AB (default VSET 3.3 V), violating the SAMA7D65 power-up order. **New evidence, upgraded to HIGH:** the MCP16502AB LDO2 default register is 0x37: off, with the voltage code at **3.3 V** (MCP16502 Tables 4-15/4-5, Register 4-42). Enabling LDO2 without first writing 1.8 V puts 3.3 V on +1V8 and on the MAYA 1V8 pin (absolute maximum 2.2 V). Mitigation: under Linux, pin the regulator to 1.8 V in the device tree (`regulator-min-microvolt = regulator-max-microvolt = <1800000>`), so the voltage is set before the enable; U-Boot and bring-up scripts need the same care. Hardware fix: a small 1.8 V LDO enabled from the 3V3 power-good meets both the SoC and the MAYA power-up order. Moving +1V8 to LDO1 would violate the MAYA's 3V3-before-1V8 rule.
+>
+> *Severity raised MEDIUM → HIGH on 2026-11-28 after the second review (see note).*
+
 **Where:** IC1.21 LOUT2 → +1V8. It feeds:
 - U1 VDDIOP1 (C17), VDDSDMMC2 (F13) and VDDQSPI0 (P19);
 - the MAYA-W386 1V8 VIO;
@@ -361,6 +431,8 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 > **Reviewer note:** Confirmed against MCP16502 Table 4-1 (AB: VLOUT2 "Off") and Table 4-15 (AB column: LDO2-A/LPM/HIB/HPM = 0x37, so bit 7 EN = 0). In DS60001851E §85.5.1, Fig. 85.2 is titled "*Recommended* Power Sequence", so MEDIUM (out of spec, works in practice) is the right severity.
 
 #### [MEDIUM] PWR-06 3V3 and 3V3_AVDD fall out of regulation at low battery
+> **Second review (2026-11-28), `PWR-09` [LOW]:** Low-battery headroom on the 3.3 V rails.
+
 **Where:**
 - IC1 Buck1: VSYS → +3V3. In battery-only mode VSYS ≈ VBAT, because the BATFET is fully on and VSYSMIN applies only when VBUS is present.
 - U3 TPS7A2033: VSYS → +3V3_AVDD.
@@ -378,6 +450,10 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 **Recommendation:** Put the shutdown threshold at 3.45–3.5 V under load, using MAX17260 VCell or AvgVCell. Alternatively, use a buck-boost for 3V3.
 
 #### [MEDIUM] PWR-07 Buck1 (+3V3, 1 A rated) load budget is tight
+> **Second review (2026-11-28), `PWR-08` [LOW]:** Buck1 (+3V3, 1 A rated) power budget is tight (estimate, Needs verification).
+>
+> **Second review (2026-11-28), `CON-06` [LOW]:** +3V3 (MCP16502 Buck1, 1 A) budget with the Wi-Fi module (Needs verification).
+
 **Where:** +3V3 loads:
 - SAMA7 I/O and VDDIN33 (about 40 mW);
 - MAYA-W386 3V3: 480 mA peak in TX, **850 mA peak during firmware init or calibration**;
@@ -393,6 +469,8 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 - Do not run WiFi calibration while SD writes are in progress.
 
 #### [MEDIUM] PWR-08 Battery connector JST-GH 2-pin current rating vs charge and discharge current; no reverse-polarity protection
+> **Second review (2026-11-28), `PWR-13` [LOW]:** No reverse-polarity protection on the battery input.
+
 **Where:** BT1 SM02B-GHS-TB; the +BATT path is a 0.8 mm B.Cu track to 2 × 0.3 mm-drill vias to the F.Cu zone to U4.14; BT1− goes through 4 × 0.15 mm vias to R29.
 **Issue:**
 - The JST GH series is rated about 1 A per contact with AWG26 wire (from JST GH catalogue memory, **needs verification**). The default charge current is 2 A.
@@ -408,6 +486,8 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 > **Reviewer note:** The 1 A rating matches JST's GH catalogue ("1 A AC/DC, AWG #26"), so the "needs verification" caveat can be dropped. A reversed pack drives +BATT to about −3.7 V, which is beyond the MAX17260 BATT absolute minimum of −0.3 V as well as the BQ25640's.
 
 #### [LOW] PWR-09 Charger defaults and OTG need software; legacy chargers are limited to 500 mA
+> **Second review (2026-11-28), `PWR-18` [INFO]:** Charger watchdog and OTG software requirements.
+
 **Issue:**
 - The POR defaults are VREG 4.2 V, ICHG 2 A, VSYSMIN 3.52 V, CC_MODE = SNK-only and WATCHDOG 40 s. On watchdog expiry ICHG is halved and TS_IGNORE is reset.
 - USB OTG to earbuds (README) only works after the host sets CC_MODE = 10b (DRP) and RP_VALUE, or SRC with CC_AUTO_OTG. In ship or shutdown mode the device is always SNK-only (dead-battery mode).
@@ -416,7 +496,11 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 **Evidence:** BQ25640 §7.3.3.2–7.3.3.5, §7.3.3.1, §7.5 watchdog.
 **Recommendation:** Write a driver init sequence that sets VREG, ICHG ≤ 1 A, IINDPM ≤ 1.5 A (see PWR-03/04), TS handling, CC_MODE and the watchdog policy. For legacy adapters, optionally connect BQ D+/D− in parallel with the USB D+/D− lines; TI does this in several reference designs.
 
-#### [LOW] PWR-10 PMID capacitor: 10 µF 0402, 6.3 V
+#### [MEDIUM] PWR-10 PMID capacitor: 10 µF 0402, 6.3 V
+> **Second review (2026-11-28), `PWR-04` [MEDIUM]:** PMID capacitor (charger input / OTG output) is a 6.3 V 0402 part: about 3 µF effective, under-rated against the 18.5 V default OVP, and no 100 nF. Rated MEDIUM by the second review (≈3 µF effective at 5 V; under-rated against the 18.5 V default OVP), so this finding is raised to MEDIUM.
+>
+> *Severity raised LOW → MEDIUM on 2026-11-28 after the second review (see note).*
+
 **Where:** C89 CL05A106MQ5NUNC on Net-(U4-PMID).
 **Issue:**
 - The datasheet asks for "10µF in parallel with 0.1µF" (CPMID ≥ 10 µF without derating). The nominal value meets that.
@@ -437,11 +521,15 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 **Remaining note:** A 6.3 V 0402 part at 3.0–4.2 V keeps only about 3–4 µF. That meets the letter of the spec. A 10 µF 0603 10 V part (for example CL10A106KP8NNNC) would give about 2× more effective capacitance for BAT-side transients when the battery is removed or the PCM trips.
 
 #### [LOW] PWR-12 Few thermal vias under U4
+> **Second review (2026-11-28), `PWR-05` [LOW]:** BQ25640 ground and thermal connection is minimal: 3 × 0.15 mm GND vias at the EP, PGND reached through a 0.2 mm trace, hot loop closed through the inner plane.
+
 **Where:** U4 thermal pad 23 (0.4 × 1.55 mm) has 2 × 0.3/0.15 mm GND vias. There is one more GND via near pin 18.
 **Issue:** TI recommends thermal-pad vias to the ground planes. At 2 A charge the loss is about 0.3–0.5 W, and the pad is narrow. Most heat leaves through the PGND pins 5/18 and the SW/SYS copper.
 **Recommendation:** Add GND vias next to PGND pins 5 and 18 and spread the GND copper on F.Cu around U4. IC1 by contrast has 9 × 0.225 mm vias in its EP, which is good.
 
 #### [LOW] PWR-13 C126 (100 nF on nSTRT) makes the PMIC auto-start whenever VSYS ramps from 0
+> **Second review (2026-11-28), `PWR-16` [INFO]:** nSTRT RC auto-starts the PMIC whenever VSYS appears.
+
 **Where:** /Buttons/PWR: IC1.24 nSTRT, C126 100 n to GND, R56 10 k to SW1.
 **Issue:** The internal 40 k pull-up and 100 nF give τ ≈ 4 ms, longer than t1 (about 0.6 ms). This is exactly the "nSTRT capacitor for automatic turn-on" from MCP16502 §5.7. The device therefore boots by itself when:
 - a battery is connected at assembly;
@@ -456,6 +544,8 @@ In both cases, make sure the LDO1 hibernate state is enabled in software if hibe
 **Recommendation:** Drive EN from +3V3 or from a GPIO.
 
 #### [LOW] PWR-15 VBAT supplied by LDO1 (1.8 V) instead of a backup element or VDDIN33
+> **Second review (2026-11-28), `PWR-07` [LOW]:** VBAT (backup domain) is powered from PMIC LDO1: RTC is lost at every power-off, the hibernate default turns LDO1 off, and this deviates from the SAMA7 "VBAT tied to VDDIN33" rule.
+
 **Where:** JP2 (bridged 1-2) connects /SAMA7/VBAT to +1V8_BATT_CPU (IC1 LOUT1, SELVL1 = R30 10 k to GND → 1.8 V).
 **Issue / notes:**
 - (a) The SAMA7D6 datasheet says that without a storage element, VBAT must be tied to VDDIN33. LDO1 starts in the same sequence step as Buck1, which satisfies t0 ≤ 0.2 ms, and matches MCP16502 Fig 4-1 "without backup supply". So it works, but it differs from the Curiosity, which uses VBAT = VDDIN33 or a coin cell.
@@ -594,6 +684,7 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **✅ Resolved (2026-11-27):** see PWR-02. WKUP0 is now pulled up with 100 k to `+VBAT_SAMA`, and R58 is removed.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** U1.A8 WKUP0, net /Power/~{WKUP}: R20 10 k to +VSYS, R58 47 k to GND, IC1.7 nSTRTO, TP22. VBAT is set by JP2 (default 1-2) to +1V8_BATT_CPU, which is MCP16502 LDO1.
 
 **Issue:** WKUP0 is supplied by the VBAT rail. Here VBAT is 1.8 V, or 0 V when the PMIC is fully off. The divider puts 0.825 × VSYS on the pin, which is about 2.5–3.5 V for a 3.0–4.2 V battery, and above 3.6 V if VSYS goes above ~4.37 V.
@@ -617,8 +708,13 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > - The "phantom power" bullet is unlikely. LDO1-CFG defaults to 0xA0 (DISCH = 1), so LDO1's 25 Ω active discharge holds VBAT near 0 V while the PMIC is off, and the clamp current cannot raise VBAT to its POR threshold. Unwanted starts at battery insertion are caused by C126 on nSTRT instead (PWR-13).
 > - The real cost is about 0.37 mA of off-state drain.
 
-#### [MEDIUM] SAMA-02 +1V8 rail (MCP16502AB LDO2) is OFF by default, so VDDIOP1, VDDQSPI0 and VDDSDMMC2 power up after the core
-> **Update (2026-11-27):** this is probably less severe than first stated. Nothing on +1V8 is in the boot path: the OS SD card is on SDMMC1, a 3.3 V bank. Everything that could drive those pins (the SDIO pull-ups R33–R37 and the MAYA's 1.8 V I/O supply) is on +1V8 itself, so it is off whenever the banks are off. Still to confirm: that the DS60001851E power-up section allows a VDDIOx bank to come up after VDDCORE, or that the Curiosity board does the same. **Not recommended as fixes:** (a) merging +1V8 with +1V8_BATT_CPU: two LDOs on one net, all 1.8 V loads kept on in backup, WiFi I/O powered without its 3.3 V, and switching noise on the VBAT/RTC domain; (b) a 100 k resistor between the rails, which would leave the banks half-powered. If early 1.8 V really is required, use a PMIC variant with LDO2 on at power-up, or a small always-on 1.8 V LDO from +3V3.
+#### [HIGH] SAMA-02 +1V8 rail (MCP16502AB LDO2) is OFF by default, so VDDIOP1, VDDQSPI0 and VDDSDMMC2 power up after the core
+> **Update (2026-11-27), superseded on 2026-11-28 (see the HIGH note below):** this is probably less severe than first stated. Nothing on +1V8 is in the boot path: the OS SD card is on SDMMC1, a 3.3 V bank. Everything that could drive those pins (the SDIO pull-ups R33–R37 and the MAYA's 1.8 V I/O supply) is on +1V8 itself, so it is off whenever the banks are off. Still to confirm: that the DS60001851E power-up section allows a VDDIOx bank to come up after VDDCORE, or that the Curiosity board does the same. **Not recommended as fixes:** (a) merging +1V8 with +1V8_BATT_CPU: two LDOs on one net, all 1.8 V loads kept on in backup, WiFi I/O powered without its 3.3 V, and switching noise on the VBAT/RTC domain; (b) a 100 k resistor between the rails, which would leave the banks half-powered. If early 1.8 V really is required, use a PMIC variant with LDO2 on at power-up, or a small always-on 1.8 V LDO from +3V3.
+>
+> **Second review (2026-11-28), `SAMA-01` [HIGH]:** +1V8 I/O banks (VDDIOP1, VDDQSPI0, VDDSDMMC2) are fed by MCP16502AB LDO2, which is off and outside the sequence by default, with a 3.3 V default VSET. **Upgraded to HIGH** for the same reason; see the note under PWR-05.
+>
+> *Severity raised MEDIUM → HIGH on 2026-11-28 after the second review (see note).*
+
 **Where:** +1V8 = IC1.21 LOUT2. It feeds U1.C17 VDDIOP1, U1.P19 VDDQSPI0, U1.F13 VDDSDMMC2 and the MAYA 1V8 supply.
 
 **Issue:** In the AB variant VLOUT2 is "Off" by default: LDO2-A = 0x37 (not enabled), and LDO2 is not in the start-up sequence. These three I/O banks therefore stay unpowered until U-Boot or Linux enables LDO2 over I2C, long after VDDCORE/VDDCPU are up and NRST is released. The datasheet requires all periphery-group supplies to be established before the core group (t2 ≥ 0) and says "Operating the device outside this scope may lead to unpredictable behavior".
@@ -635,6 +731,7 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **✅ Resolved (2026-11-27):** C54 is now 1 µF (Samsung CL05A105KO5NNNC, 0402 16 V X5R, LCSC C29266). +2V5 therefore has 1 µF + 6 × 100 nF = 1.6 µF nominal, about 1.3 µF after DC-bias derating at 2.5 V. That is inside the VDDOUT25 regulator's 1–2.7 µF stable range, with margin on both sides.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** +2V5 net. C54 is 4.7 µF (CL05A475KP5NRNC, 0402 X5R 10 V), plus C56, C58, C60, C61, C62 and C63 at 6 × 100 nF. Total: 5.3 µF nominal.
 
 **Issue:** The internal VDDOUT25 LDO is specified as stable only for COUT = 1–2.7 µF (ESR 0.01–0.3 Ω). Even after DC-bias derating at 2.5 V, the 4.7 µF 0402 is about 2.5–3 µF, so the total is about 3.1–3.6 µF, above the maximum. Microchip's SAMA7D65 Hardware Design Considerations specifies 2.2 µF on VDDOUT25. Instability would affect the PLLs, the main oscillator, the ADC and VDDANA.
@@ -660,6 +757,8 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **Reviewer note:** Confirmed from pos.csv. The nearest ≥ 1 µF parts are C110 1 µF at about 18 mm from U1's centre on +3V3, and C67/C98 at about 25 mm on +1V35_DDR. The Curiosity places C63 4.7 µF directly at VDDIN33/VDDUTMI. DDR-08 (LOW) covers the DRAM side of the same topic. Treat the VDDIODDR part as covered here.
 
 #### [MEDIUM] SAMA-05 24 MHz crystal drive-level rating is probably below the SAMA7D65 oscillator's requirement (Needs verification)
+> **Second review (2026-11-28), `SAMA-02` [MEDIUM]:** The 24 MHz crystal Y1 (TKD M3225, SX32Y024000BC1T001) has a drive-level rating of 100 µW (typ); the SoC needs ≥300 µW (Needs verification).
+
 **Where:** Y1, TKD SX32Y024000BC1T001 (LCSC C7420736), C3/C4 = 20 pF.
 
 **Issue:** For 20–30 MHz crystals (Set 2), the SAMA7D65 requires a crystal drive-level rating PON ≥ 300 µW: "Applications that do not respect this criterion may damage the crystal". The TKD M3225 series datasheet gives 100 µW (typ) and no maximum. The other Set 2 parameters are OK:
@@ -680,6 +779,7 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **✅ Resolved (2026-11-27):** R10 (SDMMC2_CAL, Wi-Fi SDIO) and R11 (QSPI0_CAL) are now **20 kΩ ±1 %, FH RC-01W2002FT, LCSC C320746**; LCSC confirms "20kΩ ±1% 50mW 0201 Thick Film Resistor". This matches DS60001851E p. 3812: SDMMCx_CAL and QSPI0_CAL need "a 20 KΩ RZQ resistor for 1.8V memories and a 16.9 KΩ resistor for 3.3V memories", and the resistor must be 1 % (p. 3807). VDDSDMMC2 and VDDQSPI0 are on +1V8. R8/R9 (SDMMC0/1, 3.3 V banks) correctly stay 16.9 kΩ (RC-01W1692FT, C320719). Note: an intermediate revision had the right value with the wrong part (RC-01W20R0FT / C320753, which is **20 Ω**); that is now corrected.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** R10 16k9 on /SAMA7/SD2_CAL (VDDSDMMC2 = +1V8). R11 16k9 on /SAMA7/QSPI0_CAL (VDDQSPI0 = +1V8).
 
 **Issue:** RZQ must be 20 kΩ for 1.8 V I/O and 16.9 kΩ for 3.3 V. With 16.9 kΩ, the HSIO driver impedance is calibrated about 15 % low.
@@ -693,6 +793,8 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **Reviewer note:** Confirmed: DS §85.6.4.1/§85.6.4.2 say "20 KΩ RZQ resistor for 1.8V memories and a 16.9 KΩ resistor for 3.3V memories". R10 and R11 are 16k9 (RC-01W1692FT), and VDDSDMMC2/VDDQSPI0 are on +1V8. MEDIUM is kept for SDMMC2 to stay consistent with the duplicate CON-02. The R11/QSPI0 part alone would be LOW.
 
 #### [LOW] SAMA-07 VBAT is fed from PMIC LDO1 instead of VDDIN33 or a storage element: sequencing and hibernate depend on I2C setup (Needs verification)
+> **Second review (2026-11-28), `SAMA-07` [INFO]:** VBAT is fed from PMIC LDO1, not tied to VDDIN33; this works but depends on firmware.
+
 **Where:** JP2 VBATSEL, default 1-2: /SAMA7/VBAT = +1V8_BATT_CPU (IC1 LOUT1), with C5 100 nF. The alternative position is +3V3.
 
 **Issue:**
@@ -737,6 +839,12 @@ The main problems are in the backup/power-control domain and in decoupling (no H
 > **Reviewer note:** The duplicate GND via is also reported as LAY-07.
 
 #### [INFO] SAMA-12 Other observations
+> **Second review (2026-11-28), `PWR-17` [INFO]:** VDDCPU defaults to 1.15 V, so 1 GHz needs DVS.
+>
+> **Second review (2026-11-28), `SAMA-08` [INFO]:** VDDCPU default is 1.15 V, so the CPU runs at ≤800 MHz until DVS.
+>
+> **Second review (2026-11-28), `SAMA-11` [INFO]:** Other observations.
+
 - **Display SPI:** FLEXCOM3 IOSET2 is valid: PA24 IO0 = MOSI, PA22 IO2 = SPCK, PA21 IO3 = NPCS0. Sharp SCS is active-high, so use `cs-gpios` with `spi-cs-high`.
 - **USB VBUS:** no VBUS-sense GPIO goes to the SoC. Device-mode attach detection must come from the BQ25640 (CHG_INT/I2C). The SoC's internal TCPC CC pins (PB31, PC0) are unused, and CC is handled by the BQ25640. That is acceptable.
 - **SD card speed:** both SD slots have fixed 3.3 V I/O (VDDSDMMC0/1 = +3V3, 1V8SEL unconnected), so there is no UHS-I. Expect up to 25 MB/s (High Speed).
@@ -833,6 +941,7 @@ Scripts (all read-only, in SCR/tools): `sexp.py` (s-expr parser), `ddr_lengths.p
 > **✅ Resolved (2026-11-27):** ODT has been re-meandered: it is now **41.46 mm** on B.Cu at **0.1072 mm** (the JLC 50 Ω width) along its whole length, inside the 41–43 mm addr/ctl window, so it lines up with CK and the other command signals again. KiCad DRC no longer reports any length or skew violation on `/DDR/ODT`. The remaining addr/ctl skew items are the pre-existing ~2.0 mm spread covered by DDR-03.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** /DDR/ODT, U1.W1 (DDR_ODT) → U2.K1 (ODT), all on B.Cu, no vias, from about (195.4,160.1) to (199.8,149.3). Net class DDR_ADDR_CTL.
 **Issue:** ODT measures 18.134 mm. All other addr/ctl nets measure 40.74–43.01 mm, and CK's main path is about 42.9 mm. So ODT reaches the DRAM about 24.9 mm × 5.7 ps/mm ≈ **140 ps earlier** than CK and the other command signals. It is also the only DDR net still at 0.115 mm width: every other single-ended DDR net was resized to 0.1072 mm for the JLC stackup.
 **Evidence:**
@@ -847,6 +956,8 @@ Scripts (all read-only, in SCR/tools): `sexp.py` (s-expr parser), `ddr_lengths.p
 > **Reviewer note:** Independently re-measured from the working-tree meko.kicad_pcb with a separate parser (SCR/tools/odt_check.py): /DDR/ODT has 23 B.Cu items, 18.134 mm, no vias, all 0.115 mm wide. For comparison, DDR_A3 is 39.26 mm + 2 vias, ~{WE} 41.52 mm + 2 vias and CKE 39.73 mm + 2 vias (track only), all at 0.1072 mm. The DRC agrees (actual 18.1337 mm). MEDIUM is kept: it is a clear rule violation with a modest timing impact, and the fix is cheap.
 
 #### [LOW] DDR-02 "DDR diff pair skew" rule compares DQS pairs against CK, giving false 2–3 mm skew violations; real intra-pair skews are tiny
+> **Second review (2026-11-28), `DDR-03` [LOW]:** Length/skew DRU rules are mis-formulated (the 11 skew/length DRC items are artefacts).
+
 **Where:** hardware/pcb/meko.kicad_dru, rule "DDR diff pair skew" (`A.hasNetclass('DDR_CLOCK') || A.hasNetclass('DDR_STROBE_LANE*')`, skew ±0.05 mm). Nets CK±, DQS0±, DQS1±.
 **Issue:** A KiCad `skew` constraint compares every net matched by the rule against the longest one. The DRC lines say so themselves: `target net length 44.6524 mm (from /DDR/CK+)` for DQS0+ (42.50), DQS0− (42.33), DQS1+ (41.53) and DQS1− (41.54). That is DQS-vs-CK skew, not P/N skew. CK also looks long because KiCad's net length includes the stub to the termination resistor R17: CK+ ball → 0.54 mm on B.Cu → via (0.74 mm) → 0.41 mm on F.Cu → R17, about 1.7 mm in total. The main U1→U2 CK path is about 42.9 mm.
 Actual intra-pair skews from ddr_lengths.py: CK 0.10 mm, DQS0 0.18 mm, DQS1 0.01 mm. That is ≤1 ps, negligible. DQS0 is slightly over the project's own 0.05 mm but well inside the common ±5 mil guideline in practice.
@@ -859,6 +970,8 @@ DQS-to-CK skew of about 1.4 mm (≈8 ps) is far inside tDQSS = ±0.25 tCK = ±46
 **Recommendation:** Either add 0.3–0.5 mm to A3 and A5 and take about 0.1 mm off ~{WE} to make DRC clean, or loosen the rule to ±1.5 mm around 42 mm. No functional need.
 
 #### [LOW] DDR-04 "DDR clearance to everything" (44) and "DDR diff pair clearance" (12) violations — not real SI problems
+> **Second review (2026-11-28), `DDR-04` [LOW]:** 56 DDR clearance DRC items: mostly the area-boundary rule artefact; real spacing is short and fine.
+
 **Where:** Just outside the DDR/SAMA rule areas at the BGA escapes. Worst cases:
 - CKE ↔ ~{RESET} 0.110 mm (F.Cu at 194.9,154.4; RESET is static).
 - DQ12↔DQ14 0.155 mm, BA0↔~{CS} 0.178, ~{CAS}↔~{WE} 0.183, DQ11↔DQ15 0.184, DQ9↔DQ13 0.228, A0↔A3 0.239 mm.
@@ -874,11 +987,15 @@ Coupled lengths this short give negligible crosstalk at 533 MHz. Most aggressor/
 **Recommendation:** Waive these, or enlarge the DDR/SAMA rule areas by about 1 mm so the escapes are covered. Consider increasing CKE↔RESET above 0.1 mm for manufacturability (it is legal at JLC's 0.09 mm).
 
 #### [LOW] DDR-05 VREF track runs alongside DQ11 and DDR_A13
+> **Second review (2026-11-28), `DDR-01` [LOW]:** DDR_VREF routed ~5–7 mm alongside ODT at 0.10–0.2 mm edge-to-edge.
+
 **Where:** /DDR/DDR_VREF (0.3 mm wide) on B.Cu next to /DDR/DQ11 for about 3.2 mm at <0.25 mm edge spacing. On F.Cu next to DDR_A13 for about 1.4 mm, with a 0.54 mm stretch at <0.15 mm.
 **Issue:** VREF noise directly reduces input margin (VREF(DC) must stay within 0.49–0.51 VDDQ; Micron Table 25 notes). Guidelines (Micron TN-41-13, TI/NXP DDR3 guides) ask for ≥0.5 mm (20 mil) from VREF to switching signals, or a ground guard. The impact here is small because there are 100 nF caps at every VREF ball (C129/C130 at U2, C1 at U1.Y1) and at the divider (C64/C66).
 **Recommendation:** When re-routing ODT, push VREF about 0.3 mm further from DQ11/A13 if space allows.
 
 #### [LOW] DDR-06 Stackup dielectric constants do not match JLC's published values for the selected template; impedance is still inside ±10 %
+> **Second review (2026-11-28), `DDR-08` [INFO]:** Impedance vs. stackup: on target.
+
 **Where:** Board setup → stackup, and project tuning profiles ("50Ohms Single" 0.1072 mm, "100Ohms Diff" 0.0892/0.185 mm, "90Ohms Diff" 0.0892/0.105 mm).
 **Evidence:** The project stackup (F.Cu 35 µm / 0.0764 prepreg / In1 15.2 µm / 0.13 core / 0.2328 prepreg / 0.13 core / 0.0764 prepreg) is identical in every thickness to **JLC06081H-1080**: 6L, 0.8 mm, 1 oz outer, 0.5 oz inner, from JLC's impedance-template API as archived in github.com/gsuberland/jlcpcb_autogenerated_stackups.
 JLC lists NP-155F 1080 prepreg at **Dk 3.91**, core at 4.17 and 2116 at 4.16. The project uses 4.45 / 4.6 / 4.74.
@@ -902,6 +1019,8 @@ All cases fall within the 50 Ω ±10 % / 100 Ω ±10 % targets in the Microchip 
 **Recommendation:** Update or remove the note.
 
 #### [LOW] DDR-08 Bulk decoupling on +1V35_DDR is thinner than the Microchip reference
+> **Second review (2026-11-28), `DDR-06` [LOW]:** Bulk capacitance on +1V35_DDR is far from the SoC (Needs verification).
+
 **Where:** +1V35_DDR. At U2: C67 4.7 µF plus 18 × 100 nF (C69, C71–C87), all within 2.4–7.4 mm of U2's centre, on F.Cu under the BGA. At U1: 16 × 100 nF (C15…C52, C128), no µF-class capacitor. Closest bulk is C98 22 µF at the PMIC, about 25 mm away.
 **Evidence:** Curiosity EV63J76A UG Fig. 3-13/3-15: SoC 15 × 0.1 µF + C114 4.7 µF. DRAM 17 × 0.1 µF + C78 4.7 µF (VDD) + C98 4.7 µF (VDDQ). VREF divider also has C116 4.7 µF.
 **Impact:** The In2 +1V35_DDR pour (377 mm²) and the 100 nF array handle high frequencies. Mid-frequency (1–20 MHz) current for refresh and burst writes has to come from 25 mm away. This is unlikely to fail, but it is below the reference design.
@@ -910,6 +1029,8 @@ All cases fall within the 50 Ω ±10 % / 100 Ω ±10 % targets in the Microchip 
 > **Reviewer note:** This duplicates SAMA-04 (MEDIUM), which already covers the SoC-side VDDIODDR bulk capacitor. This entry stays LOW for the DRAM side only.
 
 #### [LOW] DDR-09 U2 footprint library not registered; symbol is a modified copy of the KiCad library
+> **Second review (2026-11-28), `DDR-05` [LOW]:** U2 footprint library is not in the project fp-lib-table.
+
 **Where:** ERC `footprint_link_issues: … does not include the footprint library 'MT41K256M16TW'`, `lib_symbol_mismatch: Symbol 'MT41K256M16TW' doesn't match copy in library 'Memory_RAM'`. DRC `lib_footprint_issues` for U2. hardware/pcb/fp-lib-table has no MT41K256M16TW entry even though hardware/pcb_lib/MT41K256M16TW/ exists.
 **Verification:** The footprint Micron_FBGA-96_8x14mm_Layout9x16_P0.8mm matches Micron 4Gb_DDR3L Rev R Fig. 13 "96-Ball FBGA – x16 (TW)". 96 pads, columns 1–3 and 7–9, rows A–T (no I/O/Q/S), 0.8 mm pitch, 6.4 × 12.0 mm ball field centred, A1 at top-left. Pads are 0.42 mm, equal to Micron's "Ø0.42 SMD ball pads". Mask margin is +0.05 mm, which makes them NSMD (fine), and paste is −0.05 mm (Ø0.32 aperture, area ratio 0.67 on a 0.12 mm stencil, acceptable). Courtyard is 10 × 16 mm. The copy embedded in the board matches the library file.
 The symbol pin map matches Micron Fig. 7 for all 96 balls (A1 VDDQ … T9 VSS, J1/J9/L1/L9/M7 NC).
@@ -927,6 +1048,8 @@ The symbol pin map matches Micron Fig. 7 for all 96 balls (A1 VDDQ … T9 VSS, J
 **Recommendation:** Keep it as a population option. If idle power matters, try DNP on the first boards and compare eye/stability.
 
 #### [INFO] DDR-12 RESET# pull-up and no CKE pull-down — copied from the Microchip reference, intentional
+> **Second review (2026-11-28), `DDR-02` [LOW]:** RESET# is pulled UP (100 k to 1V35) and CKE has no pull-down. The second review suggests 10 kΩ pull-downs on RESET# and CKE (Micron power-up guidance); its verifier noted the 100 k pull-up copies the Curiosity board. Kept as INFO.
+
 **Where:** R18 100 kΩ from /DDR/~{RESET} to +1V35_DDR. CKE has no external resistor.
 **Analysis:** Micron recommends RESET# below 0.2 × VDDQ during the power ramp. TI/NXP designs often use a pull-down on RESET# and on CKE. Meko instead copies Curiosity (R45 100k to VDDIODDR, nothing on CKE).
 This suits the SAMA7 backup self-refresh mode the journal plans for: the DDR I/Os are put "in Retention state in order to maintain their state in Backup Self-refresh mode" (DS §22.3.4), DDR3PHY reset "will tie the CKE signal to '0'" (§22.3.4.1), and the controller drives RESET# low for the 200 µs JEDEC initialisation on cold boot. A pull-down on RESET# would risk wiping the DRAM in backup mode.
@@ -1007,6 +1130,8 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 ### Findings
 
 #### [MEDIUM] CON-01 MAYA 3V3 supply: no bulk capacitance near the module, single small via, and the 1 A buck is shared with both SD cards
+> **Second review (2026-11-28), `CON-03` [MEDIUM]:** MAYA supply decoupling is far below the u-blox recommendation (10 µF bulk per rail).
+
 **Where:** IC2 A7/B7 (3V3), A2 (1V8); C110 1 µF (+3V3, top side at 178.74,170.05); C109 1 µF (+1V8); IC1 MCP16502 Buck1 OUT1 -> +3V3; via at (178.25,169.55) 0.3/0.15 mm is the only +3V3 via feeding A7/B7.
 **Issue:**
 - u-blox requires at least 10 µF bulk capacitance on both the 3V3 and 1V8 rails, close to the module supply pins, in addition to the 100 nF-1 µF bypass caps. Only one 1 µF 0402 X5R cap is fitted per rail; at 3.3 V DC bias it is effectively about 0.5-0.6 µF.
@@ -1033,6 +1158,7 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 > **✅ Resolved (2026-11-27):** see SAMA-06. R10 is now 20 kΩ ±1 % (RC-01W2002FT, LCSC C320746).
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** R10 16k9 on /SAMA7/SD2_CAL (U1.E14 SDMMC2_CAL); VDDSDMMC2 = +1V8.
 **Issue:** The SAMA7D6 HSIO calibration cell expects RZQ = 20 kΩ for 1.8 V signalling and 16.9 kΩ for 3.3 V. SDMMC2 only ever runs at 1.8 V (the MAYA is a 1.8 V-only SDIO device). In UHS-I (SDR50/DDR50) the SD spec makes calibration mandatory. With 16.9k the calibrated driver impedance is off by about 15%. It probably works, but it is out of spec at 100 MHz SDR50. R8/R9 (SDMMC0/1 at 3.3 V) are correct at 16k9.
 **Evidence:** SAMA7D6 DS60001851E §85 (p.3811): "SDMMCx_CAL loaded with a 20 KΩ RZQ resistor for 1.8V memories and a 16.9 KΩ resistor for 3.3V memories … output impedance calibration is required for 1.8V signaling in SD UHS-I". Netlist: `/SAMA7/SD2_CAL (2): R10.2, U1.E14`; `F13 VDDSDMMC2 -> +1V8`.
@@ -1043,6 +1169,7 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 > **✅ Resolved (2026-11-27):** see PWR-04. VBUS is now an In2 pour plus a 1.25 mm B.Cu trace, ≈ 33 mΩ in total.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** Net VBUS: J3 (190.3,198.2) -> 0.6/0.8 mm on B.Cu (27.8 mm) -> In2.Cu 0.8 mm (87.9 mm, along the left board edge x≈165.8 and under the MAYA module) -> 2×0.45/0.225 vias -> U4 BQ25640 VBUS at (170.9,135.3).
 **Issue:**
 - Calculated resistance: In2 is 0.0152 mm Cu per the stackup, giving R ≈ 1.72e-8·0.088/(0.8e-3·15.2e-6) ≈ 0.124 Ω. Adding B.Cu and vias gives about 0.15 Ω.
@@ -1071,6 +1198,10 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 > **Reviewer note:** Confirmed. The /SD Cards/ sheet has no TVS parts, and J7.4 VDD connects directly to +3V3.
 
 #### [MEDIUM] CON-05 USB-C VBUS/CC have no populated ESD protection; ESD441 is not suitable for VBUS
+> **Second review (2026-11-28), `PWR-19` [INFO]:** VBUS/CC ESD diodes D2–D4 are DNP (cross-reference: USB review).
+>
+> **Second review (2026-11-28), `CON-04` [MEDIUM]:** No ESD protection on VBUS / CC1 / CC2 (D2–D4 excluded from the board, no footprints) or on the external microSD slot. Adds: D2–D4 (and C2, C121) have **no footprints** on the PCB, so they cannot be fitted later; see R2-LAY-12.
+
 **Where:** D2 (VBUS), D3 (CC2), D4 (CC1): all ESD441, all `dnp=True`. U6 protects only D+/D-.
 **Issue:**
 - As built, CC1/CC2 (straight into the BQ25640 CC pins) and VBUS have only the chip-level ±2 kV HBM rating. They have no IEC 61000-4-2 protection on a user-facing connector.
@@ -1082,7 +1213,11 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 **Recommendation:** Populate D3/D4 (ESD441 is appropriate on CC). Replace D2 with a VBUS TVS with VRWM ≥ 20-24 V, e.g. TVS2200, ESD751, or a SOD-323 22 V TVS. Place all of them at J3.
 > **Reviewer note:** Confirmed. ESD441 SLVSH26C: VRWM 5.5 V, VBR 6/7/8 V at 1 mA. D2 (VBUS), D3 (CC2) and D4 (CC1) are all `dnp=True`. BQ25640 VOTG_RANGE is 3.84-9.6 V (electrical characteristics table). Severity is fine.
 
-#### [LOW] CON-06 TF-008 (internal OS card) detect switch is normally-closed, so BOOT.CD polarity is inverted from the SAMA7 "low = card present" convention
+#### [MEDIUM] CON-06 TF-008 (internal OS card) detect switch is normally-closed, so BOOT.CD polarity is inverted from the SAMA7 "low = card present" convention
+> **Second review (2026-11-28), `CON-01` [MEDIUM]:** Internal microSD (J6, SOFNG TF-008) card-detect polarity is inverted versus SAMA7 SDMMC1_CD. Rated MEDIUM by the second review (the boot card-detect logic sees the slot inverted), so this finding is raised to MEDIUM. Use `non-removable` in the device tree.
+>
+> *Severity raised LOW → MEDIUM on 2026-11-28 after the second review (see note).*
+
 **Where:** J6.10 DET_A -> GND, J6.9 DET_B -> /SAMA7/BOOT.CD (R48 10k to +3V3) -> U1.G4 SDMMC1_CD.
 **Issue:**
 - The SOFNG TF-008 drawing ("COMPONENT", p.2) shows D1-D2 **closed without a card** and **open with a card inserted**. So CD = 0 with no card and CD = 1 (pulled up) with a card.
@@ -1096,11 +1231,17 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 > **Reviewer note:** Confirmed. The SOFNG TF-008 "COMPONENT" diagram shows D1-D2 closed in "NORMAL (WITHOUT CARD)" and open in "CARD INSERTED". DS60001851E: SDMMC_CD is active Low. Boot-config USE_CD bit 7 = 1 makes the ROM skip the card when CD is high. J7 TF-015 has only a single DET pin (J7.9), which presumably switches to the grounded shell, so it is likely normally open. Still unverified.
 
 #### [LOW] CON-07 SD slots are 3.3 V-only (no UHS-I); SDMMCx_1V8SEL not used
+> **Second review (2026-11-28), `CON-12` [LOW]:** SD slots: fixed 3.3 V VDD and I/O, no power switch (no UHS-I, no card power-cycle), hot-swap inrush on the shared rail.
+
 **Where:** VDDSDMMC0 (W17) and VDDSDMMC1 (F9) = +3V3; SDMMC0_1V8SEL (N11) and SDMMC1_1V8SEL (A2) unconnected.
 **Issue:** Both microSD buses are fixed to 3.3 V signalling, so they are limited to High Speed (50 MHz, about 23 MB/s). The SAMA7D65 supports SDR104 on all three SDMMCs, but that needs a 3.3/1.8 V switchable VDDSDMMC plus card VDD power cycling (CON-04). This is fine for music and OS boot but leaves a 2-4× speedup unused.
 **Recommendation:** Accept it as a design decision, or for a future revision add a dual-output LDO switched by SDMMCx_1V8SEL on VDDSDMMC0/1, with RZQ changed to 20k (see CON-02).
 
-#### [LOW] CON-08 WL_EN / BT_EN have no external pull-down; SAMA7 reset-default pull-up fights the module's 50 kΩ pull-down
+#### [MEDIUM] CON-08 WL_EN / BT_EN have no external pull-down; SAMA7 reset-default pull-up fights the module's 50 kΩ pull-down
+> **Second review (2026-11-28), `CON-02` [MEDIUM]:** WL_EN / BT_EN rest at an undefined voltage until software drives them. Rated MEDIUM and verified by the second review: SoC reset pull-up 60–140 kΩ against the MAYA's ~50 kΩ (typ.) pull-down gives 0.47–0.82 V. Add 10 kΩ pull-downs. Raised to MEDIUM.
+>
+> *Severity raised LOW → MEDIUM on 2026-11-28 after the second review (see note).*
+
 **Where:** /SAMA7/WL.EN (U1.N14 PB13, VDDQSPI0) -> IC2.J3; /SAMA7/BT.EN (U1.E18 PD16, VDDIOP1) -> IC2.J7.
 **Issue:**
 - The SAMA7 pin reset state is "PIO, I, PU" with RPULL 60-140 kΩ. The MAYA has an internal 50 kΩ pull-down, and VIL max is 0.3 V while VIH min is 1.2 V.
@@ -1110,11 +1251,17 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 **Recommendation:** Add 10 kΩ pull-downs on WL_EN and BT_EN (common practice on CYW designs), or make U-Boot/at91bootstrap drive both low immediately.
 
 #### [LOW] CON-09 PCM_MCLK is wired to I2SMCC0_MCK, so two outputs share one net
+> **Second review (2026-11-28), `CON-10` [LOW]:** PCM_MCLK may be output on both ends; BT PCM/I2S carries voice only.
+
 **Where:** /SAMA7/BT.MCLK: IC2.E8 PCM_MCLK (DS: "O, optional clock output") <-> U1.N21 PB18 I2SMCC0_MCK (O).
 **Issue:** Both ends are outputs. If the SAMA7 pinmux enables I2SMCC0_MCK while the CYW firmware enables I2S_CCLK, they contend. The module doesn't need an MCLK input.
 **Recommendation:** Don't mux PB18 as MCK (leave it GPIO-input) unless the firmware is known to keep E8 tri-stated. For a future revision, add a 0 Ω/33 Ω series resistor (DNP-able).
 
 #### [LOW] CON-10 WiFi SDIO details: strap/pull-up values, skew, no series-R option
+> **Second review (2026-11-28), `CON-08` [LOW]:** SDIO / SD length skew exceeds the u-blox ±3 mm rule on two nets.
+>
+> **Second review (2026-11-28), `CON-15` [INFO]:** SD_DAT[2] strap uses 47 kΩ, not the "required" 10 kΩ.
+
 **Where:** R33-R37 (47k to +1V8), /SAMA7/WIFI.*.
 **Issue:**
 - SD_DAT[2] is the host-interface strap. u-blox specifies "10 kΩ pull-up to 1V8" for SDIO mode, and a CMD pull-up of 10-50 kΩ (typ 10k). 47k is inside the CMD range and the SAMA7/MAYA internal pull-ups (PU default at reset, 100 kΩ in the module) also help, so it should strap correctly, but it is not the documented value.
@@ -1123,6 +1270,8 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 **Recommendation:** When fixing the known pull-up rail issue, use 10k on DAT2 (and optionally CMD). Consider 0 Ω 0201 series footprints on CLK at the host side for EMI tuning.
 
 #### [LOW] CON-11 Antenna feed has no pi-network/0 Ω option; a GND track touches the RF keep-out
+> **Second review (2026-11-28), `CON-11` [LOW]:** Antenna feed has no matching option; GND tracks touch the RF keep-out.
+
 **Where:** /Wireless/ANT: IC2.K9 RF_ANT1 -> IC2.L9 ANT_EXT_FEED, 1.5 mm, 0.115 mm wide on B.Cu (about 50 Ω over In4). DRC `items_not_allowed`: GND tracks 0.6 mm wide at (165.91,168.07) and (165.91,174.67) (M8/M2 pad escapes) touch the footprint RF keep-out.
 **Issue:**
 - The direct K9-L9 link works and matches the u-blox "connect L9 to K9" instruction.
@@ -1137,6 +1286,8 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 **Recommendation:** Accept it, or tie the BQ D+/D- to the connector side of the data pair (DIRTY_D±; this is TI's standard topology). If left open, set EN_DPDM_DET=0 in software.
 
 #### [LOW] CON-13 No direct VBUS-present signal to the SAMA7 for the UDC
+> **Second review (2026-11-28), `CON-07` [LOW]:** No hardware VBUS detect to the SoC; USB role and VBUS state come only through BQ25640 over I2C.
+
 **Where:** VBUS net has no SAMA7 node; BQ ~PG drives only LED D1; CHG_~{INT} -> PD30.
 **Issue:**
 - atmel_usba_udc normally uses `atmel,vbus-gpio` to gate the D+ pull-up. Without it, the gadget assumes VBUS is always present: D+ pulls up while unplugged and in host/OTG mode.
@@ -1144,6 +1295,8 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 **Recommendation:** Software plan (BQ25640 driver -> usb-role-switch). Or for a future revision, route ~PG (open-drain, also on VDD-tolerant pins) to a spare 3.3 V GPIO with a pull-up as `vbus-gpio`.
 
 #### [LOW] CON-14 DRC clearance violations on SDMMC_EXT / SDMMC_WL / USB / ASI_BT netclasses
+> **Second review (2026-11-28), `CON-09` [LOW]:** DRC clearance violations in the SDMMC / USB / ASI netclasses (32 items).
+
 **Where:** SCR/main/drc.rpt (filtered: 20× SDMMC_EXT, 2× SDMMC_WL, 3× USB, 7× ASI_BT).
 **Assessment:**
 - **None are manufacturing violations.** The minimum actual gap is 0.10-0.12 mm, at or above the Default clearance (0.1 mm) and within JLC 6-layer capability. They are breaches of the self-imposed crosstalk spacing rules (0.35/0.3/0.2 mm).
@@ -1168,6 +1321,8 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 - MAYA-W1 = IW416 and MAYA-W2 = IW612; that may be the source of the confusion.
 
 #### [INFO] CON-16 Antenna placement versus housing (needs mechanical verification)
+> **Second review (2026-11-28), `CON-05` [MEDIUM]:** Antenna surroundings not yet verified (Needs verification).
+
 **Where:** IC2 on B.Cu at (172.41,171.37) rot -90. The antenna end is 0.13 mm from the left board edge (x 165.13). The footprint RF keep-out covers all copper layers.
 **Note:** The PCB-side requirements are met:
 - module at the board edge with the antenna facing out;
@@ -1182,6 +1337,10 @@ Reviewer scope: /Wireless/ (IC2, Y3), /SD Cards/ (J6, J7), /USB/ (J3, U6, D2-D4)
 > **Reviewer note:** The original text put SW4 "about 5 mm from the antenna end". I measured body edge 2.1 mm and courtyard 1.6 mm from the keep-out end (SW4 at (166.88, 180.96), rotated 90°, Fab body ±2.25 mm). I corrected the text. The severity disagreement with LAY-05 (MEDIUM) is resolved in favour of LAY-05.
 
 #### [INFO] CON-17 Housekeeping
+> **Second review (2026-11-28), `CON-14` [INFO]:** ECMF02-2AMX6 symbol, footprint and pair assignment.
+>
+> **Second review (2026-11-28), `CON-17` [INFO]:** Part-number and footprint metadata.
+
 - Neither project table registers the ECMF02-2AMX6 library. The DRC reports `lib_footprint_issues … does not include the footprint library 'ECMF02-2AMX6'`, and sym-lib-table has no entry either. The design still uses the embedded copies, but library updates and checks won't propagate. Add it to fp-lib-table and sym-lib-table.
 - U6 is wired with DIRTY_D- on filter channel 1 (pins 1/6) and DIRTY_D+ on channel 2 (pins 2/5). The channels are identical and polarity is preserved end to end (J3 A6/B6 -> U6.2 -> U6.5 -> HHSDPA F2), so this is fine. It was presumably done for routing.
 - The MAYA is MSL 4. Make sure JLC bakes it or handles it per J-STD-033.
@@ -1280,6 +1439,9 @@ MEDIUM issues:
 > **✅ Resolved (2026-11-27):** both detect nets now go to ADC inputs: `~DET_3.5mm` → U1.G8 PC3/**AD0**, `~DET_2.5mm` → U1.H7 PC10/**AD5** (Table 8.1, DS60001851E pp. 27–28). Main-board DRC: 0 unconnected, 0 parity issues. ADVREFP = VDDANA = +2V5, so unplugged (1.65 V) reads about 2700 counts and plugged (0 V) about 0; threshold around 1000–1500 counts with debounce. **Firmware:** PC3 and PC10 reset with the internal pull-up enabled ("PIO, I, PU, ST"), and assigning a pin to the ADC does not change its PIO configuration (DS p. 41 note 2). Set `bias-disable` in the device tree. Detecting an unplugged jack still needs the codec powered, because the 1.65 V comes from VCOM. If audio plays with nothing plugged in it rides on the detect line, so average a few samples.
 >
 > *Original severity: HIGH. The original finding is kept below for reference.*
+>
+> **Second review (2026-11-28), `SAMA-06` [LOW]:** Jack-detect ADC pins (PC3/AD0, PC10/AD5) need firmware care.
+
 **Where:** /Audio/: J4.TN, R41 (100k to GND), U1.AA16 PE8. J5.TN, R42 (100k to GND), U1.AA19 PE10. J4.T = LEFT+ (OUT1P), J5.T = RIGHT- (OUT2M).
 **Issue:** On both jacks TN is the normally-closed contact on the tip spring. The PJ-342 drawing shows terminal 3 (tip spring) with switch 4, and the PJ-242 shows 6 (tip) with switch 7. So when nothing is plugged in, the DET net is tied to a codec output that sits at the DAC common-mode voltage (1.65 V typ with AVDD = 3.3 V, TAC5212 DS §6.5 "Output Common Mode"). With a plug inserted, DET is pulled to 0 V. The designer's JOURNAL ("DET_x lines sit at around 1.65V") confirms this is the intended scheme.
 - 1.65 V is VDDIO/2 on a 3.3 V bank, which is in the undefined band for a CMOS/Schmitt input (VIL ≤ ~0.3·VDD, VIH ≥ ~0.7·VDD). The exact SAMA7D65 VIH/VIL table is not in the downloaded datasheet, so the precise limits still need verification, but 1.65 V sits mid-supply either way.
@@ -1299,6 +1461,9 @@ MEDIUM issues:
 > - The EP has a single full-size paste opening and about 4 GND vias inside the pad. Order via-in-pad with epoxy fill and cap (LAY-17), or tent/plug them, so solder doesn't wick away. A windowed paste opening (about 70–80 % coverage) reduces voiding and float.
 >
 > *Original severity: HIGH. The original finding is kept below for reference.*
+>
+> **Second review (2026-11-28), `AUD-07` [LOW]:** TAC5212 thermal pad has 100% paste, and there are minor DRC/library items.
+
 **Where:** IC3, footprint `Package_DFN_QFN:VQFN-24-1EP_4x4mm_P0.5mm_EP2.45x2.45mm`, at (199.27, 130.67) rotated 45°.
 **Issue:** The TAC5212 package is TI RGE0024R. It has four extra corner pins, A1-A4, all VSS: "Ground pin. Short directly to board ground plane" (Table 5-1). The note to §6.3 says "all ground pins must be tied together". The absolute maximum ratings list "VSS to VSS (thermal pad) ±0.3 V", which implies separately bonded ground nodes. The footprint (and the 25-pin symbol) has no pads at the corner positions, so those pins will not be soldered to anything. In addition, the RGE0024R exposed pad is SQ 2.1 ±0.1 mm and TI's land is 2.1 mm, while the footprint EP is 2.45 mm. The signal pads also start 0.3 mm further out than TI's land pattern (inner edge at 1.6 mm from centre vs 1.3 mm).
 **Evidence:** IC3 pad dump from meko.kicad_pcb: 24 pads plus pad 25 = 2.45 x 2.45 mm, no A1-A4. TAC5212 DS §11 "RGE0024R package outline / example board layout": 4X SQ (0.25) corner pads at 2X 3.45 mm, EP SQ 2.1.
@@ -1309,6 +1474,7 @@ MEDIUM issues:
 > **✅ Resolved (2026-11-27):** touchpad electrodes re-assigned to 6 Rx × 7 Tx with a balanced 3 + 3 Rx split across Prox blocks A (RX0–3) and B (RX4–7), giving 7 × 3 = 21 cycles (IQS7211E DS Table 1.3 p. 3, §7.1.2–7.1.3 p. 24). Rows (Rx): ROW1 RX5, ROW2 RX6, ROW3 RX3, ROW4 RX1, ROW5 RX0, ROW6 RX4. Columns (Tx): COL1 TX12, COL2 TX2, COL3 TX11, COL4 TX10, COL5 TX7, COL6 TX8, COL7 TX9. Touchpad DRC: 0 unconnected, no net conflicts; the remaining 13 parity items are the harmless PAD_0_5MM footprint-link warnings. **Firmware:** Total Rxs = 6, Total Txs = 7, RxTxMapping (0x56–0x5A, §7.1.5) = `5, 6, 3, 1, 0, 4, 12, 2, 11, 10, 7, 8, 9`. Every cycle allocation (0x5D–0x7C) must pair one block A Rx (RX0/1/3) with one block B Rx (RX4/5/6) on the same Tx; the Azoteq GUI generates these. **Minor:** the ROW6 bottom-layer stub is 30.5 mm, against 2–10 mm for the other rows. Keep it from running long distances alongside column (Tx) traces, or it forms a small phantom sensing strip.
 >
 > *Original severity: HIGH. The original finding is kept below for reference.*
+
 **Where:** Touchpad board U1: COL1-7 on RX6..RX0 (pins 11..5), ROW1-6 on RX7/TX7 and TX8..TX12 (pins 12..17).
 **Issue:** TX8-TX12 can only be transmitters, so the 7 columns must be Rx and the 6 rows Tx. The IQS7211E senses one channel from Prox block A (Rx0-3) and one from block B (Rx4-7) per cycle, both on the same Tx (§7.1.2). Rx0-3 make 4 in block A against 3 in block B, so each Tx needs 4 cycles: 4 x 6 = 24 cycles against a maximum of 21 (§7.1.3). Table 1.3 lists exactly this combination (13 sensors, 7 Rx, 6 Tx, 24 timeslots) as "✗ not possible". The valid 13-sensor option is 6 Rx x 7 Tx (21 cycles), which is what Azoteq's reference schematic uses: RX0,1,2,4,5,6 as Rx and TX3, TX7-12 as Tx.
 **Evidence:** touch/nets.txt `/COL7: U1.5(RX0/TX0)` … `/ROW6: U1.17(TX12)`. IQS7211E DS v1.4 Table 1.3 and §7.1.2-7.1.3.
@@ -1320,12 +1486,16 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 > **Reviewer note:** Confirmed. touch/nets.txt: COL1-7 = U1.11..5 (RX6..RX0, all dual RX/TX pins), ROW1 = RX7/TX7, ROW2-6 = TX8-TX12 (Tx-only). Five rows are Tx-only, so the rows cannot become the Rx axis without a respin. All 13 electrodes are actually wired: there are 7 F.Cu zones per COL net and 8 per ROW net. IQS7211E DS v1.4 Table 1.3, 13 sensors / 7 Rx / 6 Tx: 42 channels, 24 timeslots, marked ✗. §7.1.3 limits the part to 21 cycles. Reference Fig. 2.1 uses Rx = RX0,1,2,4,5,6 and Tx = TX3, TX7-TX12. The cycle counts for the workarounds (20 and 18) check out.
 
 #### [MEDIUM] AUD-03 MICBIAS pin has no decoupling capacitor
+> **Second review (2026-11-28), `AUD-03` [MEDIUM]:** TAC5212 MICBIAS has no capacitor, and the supply/DREG decoupling is below TI's reference values.
+
 **Where:** IC3.14 MICBIAS: net +MICBIAS (2 nodes: IC3.14, R40.2).
 **Issue:** TI's typical application puts 1 µF / 16 V on MICBIAS (Fig. 9-1). The layout guidelines say "Place the MICBIAS capacitor (with low ESR) close to the device". The MICBIAS noise spec (2 µVrms) is given with 1 µF. The jack-detect pulse width setting in JACK_DET_CFG0 assumes a 1 µF or 10 µF MICBIAS cap. Without it the mic bias is noisier, its stability is unspecified, and the built-in headset detect can't be used.
 **Recommendation:** Add a 1 µF X5R/X7R (≥6.3 V) from MICBIAS to the VSS pad, right at pin 14.
 > **Reviewer note:** Confirmed. The +MICBIAS net has 2 nodes (IC3.14, R40.2), with no capacitor.
 
 #### [MEDIUM] AUD-04 No ESD protection on the user-accessible jack pins
+> **Second review (2026-11-28), `AUD-04` [MEDIUM]:** No ESD protection on either headphone jack.
+
 **Where:** J4 and J5 contacts go directly to IC3.15/16/19/20/21/22 and to SAMA7 PE8/PE10 (DET).
 **Issue:** The TAC5212 is rated ±2 kV HBM / ±500 V CDM (§6.2). Headphone plugs are a classic IEC 61000-4-2 (±8 kV contact) entry point, and the 2.5 mm balanced cables are often long and unshielded.
 **Recommendation:** Add low-capacitance unidirectional TVS (5 V working voltage, <1 nF is irrelevant at audio, so pick for low leakage) on T, R1, R2, S of both jacks and on the DET lines. The ESD441 family already in pcb_lib is one option, close to the jacks with a short GND return. Alternatively, put 47-100 Ω series resistors between the codec and the TVS on MIC and DET.
@@ -1337,12 +1507,18 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 > **Reviewer note:** Confirmed. LEFT- (IC3.16 IN1M, IC3.19 OUT1M, J4.R2, J5.S) sits at VCOM. Per Table 7-16, the MICBIAS default is 2.75 V (= VREF) and MICBIAS_VAL = 11 gives AVDD.
 
 #### [MEDIUM] DISP-01 VCOM (COM inversion) mode is hard-wired to serial, but this panel needs ≥57 Hz inversion
+> **Second review (2026-11-28), `DISP-01` [MEDIUM]:** EXTMODE = L forces software VCOM at 57 to 140 Hz, so the SoC cannot idle with the display on.
+>
+> **🔧 In progress (2026-11-28):** EXTCOMIN (J8.4) now goes to **AA18 (PE12, PCK3)** with R58 10 kΩ to GND; EXTMODE (J8.8) goes to solder jumper **JP4** (pad 1 GND, pad 3 +3V3). Plan: drive EXTCOMIN from PCK3 sourced from MD_SLCK (32768/256 ≈ 128 Hz, inside 57–140 Hz; DS60001851E p. 1072), which keeps running in **ULP0** suspend. It stops in ULP1/BSR/Backup, and RTCOUT is not bonded to any ball. Codec GPI1 (IC3.12), whose trace was reused, is now on GND (unused; ADDR = GND keeps the codec in I2C mode, so pin 12 is not CSZ). **Open items:** (1) JP4 uses the *Bridged12* footprint, so EXTMODE defaults to **GND (SPI-VCOM mode)**: swap pads 1/3 or use Bridged23 if PCK mode should be the default; JP4's value still reads "JTAGSEL". (2) A leftover 0.6 mm GND stub on B.Cu at (185.12, 140.83–141.33) sits **0.05 mm** from J8 pad 8 (EXTMODE): delete it. (3) The IC3 pin 12 GND stub does not reach the pad (DRC unconnected at 201.89, 130.50). (4) Refill zones. Linux: use the sharp-memory driver's `"pwm"` mode via `pwm-clk`, or `"external"` mode with the PCK enabled from DT; suspend must use ULP0 (`atmel.pm_modes=`); add the LS022B7DH03 compatible (240×320) to the driver.
+
 **Where:** J8.4 EXTCOMIN to GND, J8.8 EXTMODE to GND.
 **Issue:** The wiring is legal per Sharp Note 4-2 ("Lo mode: connect EXTMODE and EXTCOMIN to VSS"). However, the LS022B7DH03 specifies COM inversion fV = 57-140 Hz in serial mode (Table 6-3-1), and Table 4-1-1 ※1 says "a periodic signal transmission is necessary". So the SAMA7 must send an SPI transaction (M1 toggle) at least 57 times a second, forever, including while "idle" and while the SoC is suspended. Leaving the panel without inversion puts DC on the liquid crystal (image retention or degradation). The mainline Linux sharp-memory driver's software VCOM mode is designed around the ~1 Hz requirement of other Sharp panels. Using a hardware EXTCOMIN clock (PWM or timer) would let the display stay on through system suspend, but EXTMODE is tied low, so that option doesn't exist.
 **Recommendation:** Add a resistor option: EXTMODE to VDD through a 0 Ω/DNP pair, and EXTCOMIN to a PWM- or TC-capable SAMA7 pin. PA21-PA25 already offer PWMH/PWML, or use a PCK output, with a 0 Ω/DNP to GND. Alternatively, plan to blank the panel (DISP low) before suspend and confirm with Sharp whether inversion is needed while DISP = Lo.
 > **Reviewer note:** Confirmed, with an extra point. Table 6-3-1: with EXTMODE = Lo, COM inversion fV is 57-140 Hz (tV ≤ 17.5 ms) and fCOM is 28.5-70 Hz. With EXTMODE = Hi, fEXTCOMIN is also 57-140 Hz (Table 6-3-2). Both modes need about 60 Hz inversion; only the hardware mode can do it without the CPU. A full 240 x 320 frame at fSCLK ≤ 2 MHz takes about 41 ms in a single SCS transaction (see DISP-02). That is longer than the 17.5 ms tV maximum, so in serial-VCOM mode full-screen writes must also be split into chunks of about 130 lines or fewer to keep the M1 toggle in spec. This strengthens the case for the EXTCOMIN/EXTMODE resistor option. MEDIUM stands.
 
 #### [MEDIUM] TP-02 IQS7211E decoupling below Azoteq requirements
+> **Second review (2026-11-28), `TP-01` [MEDIUM]:** IQS7211E VREGA, VREGD and VDD capacitors are below the datasheet minimum.
+
 **Where:** Touchpad board: C3 1 µF on VDD; C1 1 µF on VREGA; C2 1 µF on VREGD (all CL05A105KO5NNNC).
 **Issue:** Azoteq §13.1.1 recommends 4.7 µF plus 100 pF on VDD. §13.1.2 says "Each VREG pin requires a 2.2 µF capacitor". The internal LDOs' stability and noise (which affects touch SNR) are specified with 2.2 µF.
 **Recommendation:** Change C1 and C2 to 2.2 µF and C3 to 4.7 µF, and add 100 pF on VDD (0402 X5R parts are fine at 1.5-3.3 V). Do this in the TP-01 respin.
@@ -1359,6 +1535,8 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 **Recommendation:** Add 0.1 µF 0201 caps at pins 23 and 6. Consider 2.2-10 µF on DREG per the EVM.
 
 #### [LOW] AUD-07 Shared VCOM headphone return trace adds L/R crosstalk
+> **Second review (2026-11-28), `AUD-06` [LOW]:** Pseudo-differential 3.5 mm output has no VCOM sense, so there are DC offset and crosstalk risks.
+
 **Where:** LEFT- (OUT1M/VCOM) runs ~17 mm of 0.2 mm track plus one via to J4.R2. OUT2M is not used as a common-mode sense in 3.5 mm mode (it goes only to J5.T).
 **Issue:** The return impedance is ~40-50 mΩ shared by both channels. Into 16 Ω that is about -50 dB of crosstalk, before jack contact resistance. TI's mode 101 (OUT2M as external CM sense) can't be used because OUT2M is wired to the 2.5 mm jack, which was the designer's deliberate trade-off.
 **Recommendation:** Widen LEFT- to ≥0.4 mm (and RIGHT+/LEFT+ if space allows) and route it as a short, direct return. Configure OUT1x_CFG = 100 / OUT2x single-ended in 3.5 mm mode.
@@ -1373,23 +1551,33 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 **Recommendation:** Document it, and enable the OUT short-circuit interrupt (INT_MASK4) so the driver can mute and notify.
 
 #### [LOW] I2C-01 10 kΩ pull-ups are too weak for 400 kHz on the 8-node shared bus
+> **Second review (2026-11-28), `I2C-01` [LOW]:** 10 kΩ pull-ups limit both buses to standard mode.
+
 **Where:** R1/R2 10k to +3V3 on /Audio/SCL,SDA. That bus carries IC1 MCP16502, IC3 TAC5212, U4 BQ25640, U5 MAX17260, U7 DRV2605L, U1 FLEXCOM0 and TP1/2. Also R4/R5 10k on TOUCH.SCL/SDA, which runs through the FFC.
 **Issue:** At 50-80 pF, tr ≈ 0.85·R·C is 420-680 ns, which exceeds the 300 ns fast-mode limit. DRV2605L DS §8.5.1 recommends 660 Ω-4.7 kΩ; Azoteq's reference uses 4.7 kΩ.
 **Recommendation:** Use 2.2-4.7 kΩ, or run the buses at 100 kHz.
 
 #### [LOW] DISP-02 The 70 Hz full-frame claim is not reachable at the panel's 2 MHz SCLK limit
+> **Second review (2026-11-28), `DISP-02` [LOW]:** The 70 Hz refresh claim exceeds what the 2 MHz SPI limit allows for full frames.
+
 **Issue:** fSCLK max = 2.0 MHz (Table 6-3-2). A full frame is about 320 lines x (9 address + 240 data + dummy bits), roughly 82 kbit. That gives a maximum of ~24 fps for full-screen updates; 70 Hz is only possible for partial updates of ≤ ~110 lines. Not a hardware bug, but it affects the README claim and UI design.
 
 #### [LOW] DISP-03 +3V3 tolerance vs. the LS022B7DH03 recommended range
+> **Second review (2026-11-28), `DISP-04` [LOW]:** Panel supply margin, and an active-high chip select on FLEXCOM SPI.
+
 **Issue:** The panel's VDD/VDDA recommended range is 3.05-3.35 V (abs max 3.6 V). +3V3 comes from MCP16502 Buck1, accuracy ±2% (DS Table "Output Voltage Accuracy"), so it can reach 3.366 V before ripple. That is inside abs max but can sit just above the recommended maximum.
 **Recommendation:** Optionally program Buck1 to 3.25 V. Check that the other 3V3 loads accept it: SAMA7 VDDIO, TAC5212 IOVDD (3.0-3.6 V) and IQS7211E all do.
 
 #### [LOW] DISP-04 SCS/SCLK are pulled high by the SAMA7 reset pull-ups during boot
+> **Second review (2026-11-28), `DISP-03` [LOW]:** Display SPI lines float high through SoC pull-ups during reset and boot.
+
 **Where:** PA21 (SCS) and PA22 (SCLK) reset state is "PIO, I, PU".
 **Issue:** Sharp: "Keep Lo serial signal (SCS/SI/SCLK) without communicating. Not to make SCS Hi when it does not communicate" (Table 4-1-1 note 5). DISP has a 10k pull-down (R55), so nothing is visible on screen, but the spec is violated during boot.
 **Recommendation:** Add a 10k pull-down on SCS. In the device tree use `cs-gpios` with `spi-cs-high`, because SCS is active-high and the FLEXCOM SPI's native NPCS is active-low.
 
 #### [LOW] BTN-01 Side/volume buttons: no ESD protection or RC filter; wake capability is limited
+> **Second review (2026-11-28), `BTN-02` [LOW]:** Side buttons have no external pull-ups, ESD protection or wake from deep modes.
+
 **Where:** SW2 (PE4), SW3 (PE5), SW4 (PA27), SW5 (PA29): switch to GND, no external pull-up.
 **Issue:**
 - The buttons rely on the SAMA7 internal pull-up (on by default) and PIO debouncing (PIO_CFGR IFSCEN). That is acceptable.
@@ -1398,12 +1586,18 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 - None of these buttons can wake the system from Backup mode or power-off; only WKUP0 and PIOBU can. Waking from ULP0/ULP1 via PIO interrupts needs checking in the SAMA7 PM documentation.
 **Recommendation:** Optionally add 100 nF to GND at each switch, plus a TVS if the actuators are metal. Document that only the power key wakes the device from off/backup.
 
-#### [LOW] BTN-02 Power-key runtime events are hard to use from Linux
+#### [MEDIUM] BTN-02 Power-key runtime events are hard to use from Linux
+> **Second review (2026-11-28), `BTN-01` [MEDIUM]:** The power key is visible only to the PMIC; Linux cannot read it at runtime. Rated MEDIUM by the second review (the power key reaches only the PMIC nSTRT and WKUP0, so Linux cannot read presses at runtime), so this finding is raised to MEDIUM.
+>
+> *Severity raised LOW → MEDIUM on 2026-11-28 after the second review (see note).*
+
 **Where:** SW1 to R56 10k to nSTRT (IC1.24), with C126 100 nF. nSTRTO goes to ~WKUP (SAMA7 WKUP0). A long press produces PBINT on nINTO (/Power/~INT, PC12).
 **Issue:** Power-up from off works as Microchip intends: 10k against the internal 40k pull-up gives 0.2·SVIN, below VIL of 0.36·SVIN. At runtime, though, a short press is only visible as the WKUP0 level inside SHDWC, which has no mainline input driver, and the PMIC reports only long presses (t8 + t9) on nINTO.
 **Recommendation:** If a short-press "suspend / screen off" is wanted, also route ~WKUP (it is open-drain and pulled up) to a normal GPIO through a resistor, or use one of the side keys. Also note that C126 (100 nF) with the 40 kΩ internal pull-up gives τ ≈ 4 ms. The MCP16502 DS uses exactly a capacitor on nSTRT to trigger auto-start when VIN ramps, so check whether the board auto-boots on battery insertion or charger revival. Needs verification; this may be intended.
 
 #### [LOW] TP-03 IQS7211E-QNR exposed corner GND pads sit over the COL7 and +3V3 tracks
+> **Second review (2026-11-28), `TP-03` [LOW]:** IQS7211E QFN footprint omits the "-QNR" corner exposed pads; touchpad DRC items.
+
 **Where:** Touchpad U1 at (154.40, 129.31), rotated -135°, B.Cu. Tracks /COL7 and +3V3 pass under two package corners.
 **Issue:** Order code QNR has exposed corner pads tied to TAB (GND). Azoteq footprint note 6: "Solder mask (or exposed copper keep-out) areas necessary to avoid any traces shorting to exposed corner pads." Here only the solder mask insulates them.
 **Recommendation:** Reroute those tracks away from the corners in the TP-01 respin, or use the QFR order code.
@@ -1418,6 +1612,8 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 **Recommendation:** Use the SAMA7 PIO slew-rate and drive settings, or add 22-33 Ω series resistors at the SoC, to avoid ringing and double-clocking on BCLK. The test points TP50-53 make this easy to check on the first boards.
 
 #### [INFO] HAP-01 Haptics implementation
+> **Second review (2026-11-28), `TP-05` [INFO]:** Haptic configuration notes.
+
 - U7 DRV2605L pin mapping matches DGS Pin Functions (1 REG … 10 VDD).
 - VDD and VDD/NC are both on +3V3, inside the 2-5.2 V range.
 - REG has 1 µF (C125), as required.
@@ -1428,10 +1624,15 @@ Check the plan with Azoteq; they already reviewed an earlier version of this des
 - Firmware must set RATED_VOLTAGE, OD_CLAMP and DRIVE_TIME from the C10-100 datasheet (rated drive voltage and resonance) and run auto-calibration.
 - Provide strain relief on the soldered LRA leads.
 
-#### [INFO] AUD-10 2.5 mm balanced pin-out convention
+#### [RESOLVED] AUD-10 2.5 mm balanced pin-out convention
+> **✅ Resolved (2026-11-28):** the second review's verifier confirmed J5 (T = R−, R1 = R+, R2 = L+, S = L−) matches the Astell&Kern 2.5 mm balanced convention (AK240 manual pin map "R− R+ L+ L−"). The T = L+ / L− / R+ / R− order belongs to the 4.4 mm Pentaconn (JEITA RC-8141C) plug. No change needed.
+>
+> *Original severity: INFO.*
+
 J5 has T = R-, R1 = R+, R2 = L+, S = L- (verified against the PJ-242 drawing: 2 = S, 3 = R2, 4 = R1, 5 = R1N, 6 = T, 7 = TN). That matches the Astell&Kern / FiiO style mapping reported on Head-Fi. Pentaconn's reference lists T = L+, R1 = L-, R2 = R+, S = R- instead. Confirm against a commercial balanced cable before release. Any mismatch is fixable in firmware (swap ASI slots and invert a channel).
 
 > **Reviewer note:** Re-checked the PJ-242 drawing myself. Plug segments are 6 = tip, 4 = ring 1, 3 = ring 2, 2 = sleeve. In the circuit, 7 is NC to 6 and 5 is NC to 4. The land pattern maps to the footprint by a proper rotation, not a mirror. So J5 is T = R-, R1 = R+, R2 = L+, S = L-, which is the tip-to-sleeve order "R-, R+, L+, L-" that Head-Fi users quote for the A&K 2.5 mm standard. Still INFO; confirm with a cable before release.
+
 #### [INFO] TP-04 Touchpad DRC items (SCR/touch/drc.rpt): real or not
 - The 13 `footprint_symbol_mismatch` (COL1-7, ROW1-6 test pads) and the ERC `footprint_link_issues` are not real. The symbols point to the eagle-import library nickname `Touchpad:` while the board has the same PAD_0_5MM footprint; the nickname is simply missing from the fp-lib-table. The pads are DNP test points.
 - `extra_footprint SYM1` (OSHW logo) is benign.
@@ -1463,6 +1664,7 @@ J5 has T = R-, R1 = R+, R2 = L+, S = L- (verified against the PJ-242 drawing: 2 
 
 ### I2C address map
 > **Reviewer note:** Table re-verified against the netlist and datasheets. /Audio/SCL,SDA nodes are IC1, IC3, U4, U5, U7, U1 (FLEXCOM0 IO1 = SCL H6, IO0 = SDA B1), R1/R2 and TP1/2. Addresses: TAC5212 0x50 (Table 7-72, ADDR shorted to GND), MCP16502 0x5B (default), DRV2605L 0x5A, BQ25640 0x6B (§7.5.1.5), MAX17260 0x36/0x0B, IQS7211E 0x56 fixed (§11.2). No conflicts. Correct.
+
 | Bus (SAMA7) | Pull-ups | Device | Ref | 7-bit address | Source |
 |---|---|---|---|---|---|
 | FLEXCOM0 (PC6 SCL/H6, PC7 SDA/B1; VDDIN33 = 3V3) "/Audio/SCL,SDA" | R1/R2 10k to +3V3 | TAC5212 | IC3 | 0x50 (ADDR = GND; broadcast also 0x50) | DS Table 7-72 |
@@ -1536,6 +1738,8 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 **Recommendation:** None. Keep refilling zones (B) before any plot.
 
 #### [MEDIUM] LAY-03 JLC Standard PCBA needs edge rails and fiducials, and parts overhang every edge
+> **Second review (2026-11-28), `LAY-01` [MEDIUM]:** Board too small for JLC Standard PCBA; no fiducials/rails; parts overhang every edge, so a custom panel is needed.
+
 **Where:** Board outline is 50.24 × 77.16 mm (Edge.Cuts bbox 165.13–215.37 × 123.44–200.60). Courtyard overhangs (`SCR/tools/overhang.py`): J4 top 1.95 mm, J3 (USB-C) bottom 1.83 mm, SW1 top 0.59 mm, SW2/SW3/SW5 right 0.59 mm, SW4 left 0.60 mm, J5 top 0.11 mm, J7 bottom 0.01 mm, J1 right 0.02 mm. IC2's courtyard extends 0.97 mm past the left edge because it includes the antenna keep-out; the module body is 0.13 mm inside the edge.
 **Issue:** JLC's PCBA capability page lists, for Standard PCBA (which this board needs for BGAs, double-sided assembly and 0201 parts): minimum single PCB 70 × 70 mm, edge rails "Necessary", fiducials "Necessary". The board is narrower than 70 mm and has no fiducials or tooling holes. Overhanging connectors and switches on all four sides rule out plain V-cut rails. Copper-to-edge is 0.25 mm, below JLC's ≥0.4 mm V-cut rule but fine for routed edges (≥0.2 mm).
 **Recommendation:** Either panelize yourself (for example with KiKit: 5 mm rails, mouse-bite tabs placed away from J3, J4, J5 and SW1–5, 3 fiducials and 4 × Ø1.152 tooling holes on the rails), or pick "edge rails added by JLCPCB" and state in the order notes that parts overhang all four edges, so the rails must be routed (milled) with a gap, not V-cut. Optional: add 2–3 local 1 mm fiducials per side near U1 and U2. The touchpad (41.4 × 30.4 mm) needs the same treatment if it goes through Standard PCBA. See LAY-19.
@@ -1545,12 +1749,15 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 > **✅ Resolved (2026-11-27):** see PWR-04. VBUS is now an In2 pour plus a 1.25 mm B.Cu trace, ≈ 33 mΩ in total.
 >
 > *Original severity: MEDIUM. The original finding is kept below for reference.*
+
 **Where:** Net VBUS: In2.Cu 0.8 mm × 87.9 mm (left edge, e.g. (165.78, 178.45)→(165.78, 199.28) and (165.78, 156.08)→(165.78, 163.88)), plus B.Cu 0.8 mm × 20.3 mm and 0.6 mm × 7.6 mm. It runs from J3 (USB-C, bottom edge) to U4.2 (BQ25640, top-left). 8 vias (4 × 0.6/0.3, 4 × 0.45/0.225).
 **Issue:** At 15.2 µm (0.5 oz) inner copper, a 0.8 mm track is about 1.41 mΩ/mm. That gives about 124 mΩ on In2 plus about 12 mΩ on B.Cu, roughly 0.14 Ω in total. BQ25640 ICHG resets to 2000 mA at power-on (datasheet REG0x02, "POR: 2000mA"), and IINDPM can reach 3.2 A ("IINDPM will default to 3.2A" for unknown adapters with EN_ICO = 0, §7.3.3.1, and 3 A from a USB-C Rp). Realistic input current is therefore 2–2.5 A: about 0.3 V drop and 0.6–0.9 W dissipated along a thin inner track. IPC-2221 (internal-layer curve, k = 0.024) puts 0.8 mm × 15.2 µm (≈18.8 mil²) at only about 0.55 A for a 10 °C rise and about 0.75 A for 20 °C. Adjacent GND planes help (IPC-2152), but a rise of 20–40 °C at 2.5 A is plausible. The drop also eats into VBUS headroom (VINDPM) on 5 V adapters.
 **Recommendation:** Widen VBUS to ≥1.5–2 mm, pour it as an In2 island (In2 already carries +VSYS as a pour), or duplicate it on B.Cu. Until then, cap IINDPM and ICHG in the driver (for example IINDPM ≤ 1.5 A). Needs verification by the power reviewer against the chosen charge current.
 > **Reviewer note:** Lengths re-measured and confirmed: In2 0.8 mm 87.9 mm, B.Cu 0.8 mm 20.3 mm plus 0.6 mm 7.6 mm, 8 vias, no VBUS pour. The original IPC-2221 figure ("roughly 1 A for a 10 °C rise") used the external-layer constant. I corrected it to about 0.55 A at 10 °C (internal). This makes the finding stronger, not weaker. Same issue as CON-03 / PWR-04.
 
 #### [MEDIUM] LAY-05 MAYA-W386 antenna: keep-out is correct, but large and metal parts sit inside u-blox's 10 mm zone
+> **Second review (2026-11-28), `LAY-10` [LOW]:** Antenna keep-out polygon differs from u-blox's figure (2 items_not_allowed are drawing artefacts); keep tall metal parts away.
+
 **Where:** IC2 on B.Cu at (172.41, 171.37), rotated −90°. The antenna end (rows L/M) faces the left board edge, x = 165.13. Footprint keep-out rule area (all 6 layers: no tracks, vias, pads, pours or footprints) covers x 165.26–168.61, y 166.17–176.57, with notches for the M1/M2/L1 and M8/M9/L9 corner pads.
 **Evidence (OK):** The keep-out starts at the K-row pad edge (K row at x = 168.91, minus 0.3 mm → 168.61), matching u-blox Figure 16 (datasheet UBXDOC-465451970-2050 R05, p. 40: dimension 4.70 = K-row pad edge; "RF keep-out area is only required for MAYA-W3x6") and Figure 6 of the System Integration Manual (UBXDOC-465451970-2522 R02, p. 12). Zone fill check: no copper on In1, In2, In3 or In4 at (167.0, 171.4) or (166.0, 170.0). GND extends far more than 10 mm on both sides of the module (board runs y 123–200). K9 (RF_ANT1) to L9 (ANT_EXT_FEED) is bridged by a 1.5 mm, 0.115 mm-wide B.Cu track, as SIM §2.2.7 requires for the internal antenna.
 **Issue:** SIM §2.2.7 also says "do not place physically tall or large components closer than 10 mm to the module antenna" and asks for "5 mm clearance between the antenna and the casing". SW4 (Alps SKRTLAE010 shielded side switch, metal can, B side, (166.88, 180.96)) is 1.5 mm from the antenna clearance area on the same edge, with its GND MP/NPTH pads. J9 (FPC) is 7.8 mm away, J6 (microSD, metal shell) 8.2 mm, Y3 5.5 mm. I could not check from the PCB where the MagSafe magnets, LRA, battery and case walls are relative to the antenna. The case is transparent resin (journal, 20 Nov), which is fine for RF.
@@ -1559,22 +1766,30 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 > **Reviewer note:** Confirmed. SW4 is at (166.88, 180.96), rotated 90°, on B.Cu. Its Fab body spans y 178.71-183.21 and its courtyard starts at y 178.13, while the keep-out ends at y 176.57. The gap is 1.56 mm to the courtyard and 2.1 mm to the body, matching "1.5 mm". CON-16 previously said "about 5 mm"; I have corrected it.
 
 #### [MEDIUM] LAY-06 Four ICs have no LCSC part number
+> **Second review (2026-11-28), `LAY-02` [MEDIUM]:** BOM: 5 lines have no LCSC number, J1 is not marked DNP, and two MPNs have trailing spaces.
+
 **Where:** U1 SAMA7D65-E/4HB-SL3, IC1 MCP16502TAB-E/S8B, IC2 MAYA-W386-00B, U4 BQ25640VDLR (SCR/main/bom.csv; DigiKey numbers exist for U1 and U4). Touchpad U1 IQS7211E001QNR also has none.
 **Issue:** JLC cannot place these without Global Sourcing or a consignment/pre-order, and the order stalls until they arrive. SAMA7D65 is MSL3 (DS60001851E Table 86.1) and must arrive dry-packed.
 **Recommendation:** Use JLC "Global Sourcing" (DigiKey/Mouser) or pre-order to your parts library before placing the PCBA order. Fill the LCSC field (or a JLC part number) once the parts are in the library.
 > **Reviewer note:** Confirmed in SCR/main/bom.csv: the LCSC field is empty for IC1, IC2, U1 and U4. Also note the trailing space in "BQ25640VDLR " (LAY-12).
 
 #### [LOW] LAY-07 Hole-to-hole spacing and a duplicate via
+> **Second review (2026-11-28), `LAY-06` [LOW]:** One via pair is below JLC's 0.2 mm hole-to-hole gap.
+
 **Where:** `hole_to_hole`: +3V3 vias (178.33, 157.84) and (178.53, 157.59) are 0.166 mm apart edge to edge. +3V3 vias (184.58, 161.68)/(184.83, 161.97) are 0.229 mm apart, and four +VSYS via pairs around IC1 ((170.61, 143.89)/(170.62, 143.51), etc.) are 0.230 mm apart. `holes_co_located`: two GND vias stacked at (199.12, 167.93).
 **Issue:** JLC's minimum via hole-to-hole is 0.2 mm, so the 0.166 mm pair fails. It is the same net, so the only risks are fab rejection or breakout. The 0.229/0.230 mm pairs pass JLC; the board rule (0.25 mm) is stricter. A double drill hit at one coordinate can break 0.15 mm bits and gets flagged by CAM.
 **Recommendation:** Delete one of the stacked GND vias and move or merge the 0.166 mm pair. Optionally set the board rule `min_hole_to_hole` to 0.2 mm (the JLC value) so the remaining warnings clear.
 
 #### [LOW] LAY-08 Side switches SW1–SW5: NPTH holes 0.099–0.15 mm from pad copper
+> **Second review (2026-11-28), `LAY-07` [LOW]:** Switch footprints: GND pads 0.10/0.15 mm from their NPTH peg holes (20 DRC errors).
+
 **Where:** 20 `hole_clearance` items. Example: SW4 pad 1 (167.78, 182.19) to NPTH (166.88, 183.09) is 0.099 mm; MP pads to NPTH are 0.150 mm. Same pattern on SW1, SW2, SW3 and SW5.
 **Issue:** This comes from the KiCad library footprint `Button_Switch_SMD:SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010` (0.9 mm NPTH pegs next to the pads, Alps land pattern). JLC asks for 0.2 mm NPTH-to-copper, so CAM may pull the copper back by about 0.1 mm or drill through the pad edge. Every pad involved is GND (pad 1 and MP), so there is no electrical risk.
 **Recommendation:** Accept, or treat it as a rule too strict for this footprint: mark these as DRC exclusions with a comment. Optionally trim the pad corners facing the pegs by 0.1 mm.
 
 #### [LOW] LAY-09 The 91 netclass/DRU clearance violations are SI-preference rules, not DFM problems
+> **Second review (2026-11-28), `LAY-08` [LOW]:** Clearance DRC items (97): all can be fabricated; they are designer SI rules. The area-based relaxation rules do not take effect as written.
+
 **Where:** Current report: 44 "DDR clearance to everything" (0.35 mm), 12 "DDR diff pair clearance" (0.7 mm), 20 SDMMC_EXT (0.35 mm), 2 SDMMC_WL, 1 SDMMC_BOOT (new), 7 ASI_BT, 2 ASI_CODEC, 3 USB. A further 6 are barcode items (LAY-13). The pull-up rework moved a few DDR, SDMMC and ASI items around without changing the picture.
 **Evidence:** The smallest actual gap among all of them is 0.100 mm (BT.DIN vs UART_SAMBA_RX at (200.77, 174.90); DDR ~RESET via vs CKE at (195.28, 153.49) is 0.129 mm). JLC's minimum is 0.09 mm, so all of them can be manufactured.
 **Triage:**
@@ -1586,16 +1801,24 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 **Recommendation:** Fix the AUDIOCLK/EXT.DAT3 spot if it is easy. Add the USB pad exception. Otherwise document these as accepted.
 
 #### [LOW] LAY-10 lib_footprint_mismatch (IC1, IC3, U5, U3): copper identical, changes are cosmetic library drift
+> **Second review (2026-11-28), `LAY-16` [INFO]:** Library and footprint warnings.
+
 **Where:** IC1 VQFN-32 5×5 EP3.15, IC3 VQFN-24 4×4 EP2.45, U5 TDFN-14 3×3 EP1.78×2.35, U3 SOT-23-5.
 **Evidence:** I compared each board footprint to `/usr/share/kicad/footprints/*.pretty`, both pad-by-pad through the pcbnew API and as a normalized s-expression diff. Pad numbers, positions, sizes, shapes, layers, paste and zone-connect all match (U3 pad Y = −0.949999 vs −0.95 is a 1 nm rotation round-off). The differences are: (a) silkscreen pin-1 marker position and segment ordering (KiCad 10 library update; IC1's marker moved from (−3.14, −1.75) to the corner (−2.61, −2.61)), and (b) 3D-model filenames (board IC1 uses `QFN-32-1EP_5x5mm_P0.500mm_EP3.300x3.300mm.step`, library uses `VQFN-32-…EP3.150…`; board U5 uses `DFN-14-…`, library `TDFN-14-…`). IC3's difference comes only from 45° rotation and pad ordering.
 **Recommendation:** Not intentional modifications, just library drift from an older KiCad library. Safe to ignore, or run "Update footprint from library" (copper will not change; this also fixes the 3D models for the case-fit check). The `lib_footprint_issues` items for MT41K256M16TW, ECMF02-2AMX6 and 5034800540 mean those custom libraries are missing from fp-lib-table. That has no fabrication impact because footprints are stored in the board, but "update from library" will fail for them.
 
 #### [LOW] LAY-11 Fab notes on User.Comments: now updated, one DDR value is still stale
+> **Second review (2026-11-28), `LAY-09` [LOW]:** DDR rules and fab-note text: rule scope bug and stale comment-layer values.
+
 **Where:** Cmts.User text at (221.47, 178.07) and the stackup PCB_TABLE.
 **Evidence:** Commit e61034b updated both. The impedance note now reads 50 Ω 0.1072 mm, 90 Ω 0.0892/0.105 mm, 100 Ω 0.0892/0.185 mm, which matches the tuning profiles. The stackup table now lists the 0.0764/0.13/0.2328 mm dielectrics and 0.0152 mm inner copper, which matches the board stackup. Still stale: "DQ1 40.7 – 41.7mm", while `meko.kicad_dru` "DDR lane1" uses min 41.45 / opt 41.95 / max 42.45 mm.
 **Recommendation:** Correct the DQ1 line. In the JLC order, select impedance control with stackup JLC06081H-1080 and list the target widths in the remark.
 
 #### [LOW] LAY-12 BOM hygiene: stale fields, trailing spaces, extended-part fees
+> **Second review (2026-11-28), `PWR-15` [LOW]:** BOM/library hygiene on the Power sheet.
+>
+> **Second review (2026-11-28), `LAY-19` [INFO]:** Minor housekeeping.
+
 **Where:** SCR/main/bom.csv, `hardware/pcb/meko.csv` (git-ignored, 16 Nov), IC2 footprint fields.
 **Issues:**
 - PCB IC2 still has a field `Manufacturer_Part_Number = MAYA-W383-00B` and `descr "MAYA-W383-00B-1"` (from the SamacSys footprint), alongside the corrected `MPN = MAYA-W386-00B`. A BOM plugin that reads `Manufacturer_Part_Number` would order the W383, which has no internal antenna. The board relies on the W3x6 internal antenna.
@@ -1605,6 +1828,8 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 **Recommendation:** Delete or overwrite the stale `Manufacturer_Part_Number` field (Edit → Update PCB from schematic does not remove extra fields; edit the footprint fields). Trim the MPN whitespace. Optionally swap commodity passives to Basic parts.
 
 #### [LOW] LAY-13 Silkscreen: thin strokes, missing font, QR over vias
+> **Second review (2026-11-28), `LAY-11` [LOW]:** Silkscreen: QR codes over vias and near the edge; strokes thinner than JLC prefers; a missing font.
+
 **Where/Issue:**
 - All board texts are 1.0 mm high with a 0.10 mm stroke ("DON'T SELL ME PLS" uses 0.2 mm). JLC's minimum silk line is 0.15 mm, so 0.10 mm strokes may print broken. Most footprint silk is 0.12 mm (KiCad default, usually OK at JLC).
 - `text_thickness`: '( •3• )' on B.Silk at (190.26, 198.26) uses the TrueType font "Serto Kharput". That font is not installed on this machine (KiCad substituted Noto Sans), and the board has `embedded_fonts no`, so the output depends on the plotting machine.
@@ -1615,11 +1840,15 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 **Recommendation:** Raise text strokes to ≥0.15 mm. Convert the TrueType text to a stroke font or enable embedded fonts. Move the QR to a via-free area at least 1 mm from the edge.
 
 #### [LOW] LAY-14 Board-setup rule values looser or stricter than JLC
+> **Second review (2026-11-28), `LAY-13` [LOW]:** Stackup Dk could not be checked against JLC's published 0.8 mm 6-layer build; controlled-impedance widths sit at JLC's limit.
+
 **Where:** `meko.kicad_pro` design rules.
 **Issue:** `min_clearance` 0.0762 and `min_track_width` 0.0762 are below JLC's 0.09 mm, so DRC would not catch a 3 mil track or gap if a netclass were changed. The real minimums used are 0.0892 mm tracks (diff pairs, 374 segments) and 0.100 mm gaps. `min_hole_to_hole` 0.25 is stricter than JLC (0.2). The stackup dielectric layers carry εr 4.45/4.6/4.74 rather than JLC's published values (see DDR-06), so KiCad's built-in calculator would not reproduce JLC's widths. The tuning profiles hold the JLC-calculator values.
 **Recommendation:** Set min track and clearance to 0.09, hole-to-hole to 0.2, and change εr to JLC's values (1080: 3.91, core: 4.17, 2116: 4.16) to the stackup.
 
 #### [INFO] LAY-15 Courtyard overlaps involve only test pads
+> **Second review (2026-11-28), `LAY-15` [INFO]:** Courtyard overlaps (6) cause no assembly problem.
+
 **Where:** TP26 (168.48, 125.71) and TP67 (170.46, 133.10) vs BT1 (bottom). TP46 (196.09, 175.05) vs C9, C25, C57 (top).
 **Issue:** The test points are bare 1 mm pads with no component and no paste, so there is no assembly conflict. A probe may not reach TP26/TP67 under the JST GH body.
 **Recommendation:** Accept, or nudge them for probe access.
@@ -1630,11 +1859,15 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 **Recommendation (needs verification):** Confirm in JLC's DFM viewer that CAM does not add mask expansion on U1. If it did, the 0.35 mm pad-to-pad mask web would shrink; it would still stay above the 0.10 mm dam minimum.
 
 #### [INFO] LAY-17 Via-in-pad on QFN thermal pads: order with epoxy fill and cap
+> **Second review (2026-11-28), `LAY-05` [LOW]:** Vias partly inside SMD and BGA pads: depends on via fill, which KiCad does not state.
+
 **Where:** 33 vias in the QFN/DFN exposed pads (IC1 13 × 0.225 drill, IC3 10, U5 8, U4 2 × 0.15 drill), plus vias in TP14/15/16, JP1/JP2 and others.
 **Issue:** Board setup says `filling no / capping no` and tenting yes, but tenting does not cover vias inside a pad opening. Unfilled 0.15–0.225 mm vias in an EP wick solder and leave voids. JLC's 6-layer default is via-in-pad epoxy fill plus cap, free per the capability page.
 **Recommendation:** Keep the JLC 6-layer default "Epoxy filled & capped". Do not choose plain tenting.
 
 #### [INFO] LAY-18 Assembly plan notes
+> **Second review (2026-11-28), `LAY-17` [INFO]:** Placement and PCBA notes.
+
 - Both BGAs (U1, U2), the MAYA LGA (IC2), all connectors, switches, the 3.5 mm and 2.5 mm jacks, crystals Y2/Y3, U6 and U7 are on the **bottom** (64 parts). The **top** carries 211 parts: IC1, IC3, U3, U4, U5, L1–5 and passives (97 × 0201). Ask JLC to reflow the light top side first and the BGA/connector side last.
 - THT and mixed parts: J3 USB-C has 4 plated-slot shell legs (0.6 × 1.2/1.7 mm, annular 0.2 mm, OK), so expect a THT/manual soldering line item. J1 (1×2 2.54 mm, top) and J2 (2×5 1.27 mm SWD, bottom) are `exclude_from_bom` and are hand-fitted later. J2's PTH annular ring is 0.175 mm (≥0.15 mm OK).
 - DNP/excluded parts: C2, C121 and D2–D4 (ESD441) are `dnp` + `exclude_from_board`, so they do not appear in pos.csv. All TPs, JP1–3, H1–H4 and SYM1 are `exclude_from_bom`. No test pad has paste.
@@ -1643,6 +1876,8 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 - Tall parts vs case: not verified, because 3D models are not installed on this machine. The owner's Fusion case was modelled against the PCB.
 
 #### [INFO] LAY-19 Touchpad board (SCR/touch/drc.rpt): no real errors
+> **Second review (2026-11-28), `LAY-18` [INFO]:** Touchpad board.
+
 - 12 `clearance (barcode)`: QR on B.Silk at (181.97, 127.11) over COL6/COL7 vias. Cosmetic; the code may be hard to read.
 - 13 `footprint_symbol_mismatch` (COL1–7, ROW1–6): the footprint library nickname differs after the Eagle import ("PAD_0_5MM doesn't match … Touchpad:PAD_0_5MM"). Benign.
 - `extra_footprint` SYM1 (OSHW logo only on the PCB) and `lib_footprint_mismatch` U1 QFN-20: same kind of library drift as LAY-10. `silk_over_copper` U1 vs C2: cosmetic.
@@ -1686,3 +1921,185 @@ Tools: KiCad 10.0.8 `pcbnew` Python API (read-only load), `kicad-cli pcb drc --r
 - TI BQ25640: SCR/datasheets/bq25640/bq25640.pdf (§7.3.3.1 IINDPM default 3.2 A, REG0x02 ICHG POR 2000 mA)
 - Alps SKRTLAE010 (C110293): SCR/datasheets/SKRTLAE010/C110293.real.pdf (land pattern)
 - LCSC basic/extended status: jlcsearch mirror https://jlcsearch.tscircuit.com/api/search?q=<LCSC> (third-party; cached in SCR/layout/lcsc/*.json)
+
+---
+
+# Second independent review (2026-11-28): new findings
+
+These findings come from an independent, from-scratch review of commit `c9160b5` (six domain reviewers plus two verifiers, who did not see this document). Findings that repeated an existing item are recorded as notes under that item. Only genuinely new items are listed here, with an `R2-` prefix to keep the IDs unique.
+
+#### [MEDIUM] R2-PWR-06 MAX17260 TDFN GND/EP tied to system ground, while the datasheet layout ties GND to the cell side (with CSPL); CSN is not a Kelvin trace (Needs verification)
+**Where:** U5 pin 8 GND and EP → GND (system). Pin 7 CSN → GND (through the plane, not a dedicated trace). Pin 9 CSPL → Net-(BT1--) (Kelvin trace from R29 pad 1, good). Pin 10 CSPH → +BATT (correct for low-side sensing).
+
+**Issue:**
+- In the MAX17260 datasheet, Figure 3 (TDFN low-side layout guide, p.29) and Figure 5 (p.31) show GND, EP and CSPL joined at the Pack-/cell side of RSENSE, with CSN Kelvin-connected to SYSGND. The text says "Current is measured differentially through the CSN and GND pins" and "CSN and GND traces should make Kelvin connections to the sense resistor."
+- Meko puts GND and CSN on the same node (system ground). If the TDFN die really measures CSN against GND, the current reading would be about 0.
+- An ADI EngineerZone FAQ notes the EV kit uses SYS-GND for GND/EP, so this may be acceptable as long as CSPL is on the cell side. I could not retrieve the answer, so I cannot confirm either way.
+- Separately, CSN picks up the system-ground plane drop between R29.2 and U5's EP vias. That plane drop is not Kelvin, so expect a small current offset or gain error.
+
+**Evidence:** MAX17260 pin table p.13 (CSN: "Kelvin connect to the system side"; CSPL: "Kelvin connect to the cell side"); layout guidelines p.28; Figures 3 and 5. Netlist: `U5.8(GND_8)->GND`, `U5.7(CSN_7)->GND`, `U5.9(CSPL_9)->Net-(BT1--)`.
+
+**Recommendation:** Check the MAX17260 EV kit schematic and ADI FAQ 30205. Following the datasheet figure is the safe choice: put GND/EP and CSPL on BT1−, and run CSN as its own trace to R29.2. Then validate the Current register on the first board against a bench meter.
+
+> **Verifier note:** The description is accurate. Figure 3 (p.29, TDFN) routes pins 8 GND and 9 CSPL plus the EP to Pack−, and CSN (7) to SYSGND. The functional diagram (p.2) shows the same. Netlist: U5.7 CSN, U5.8 GND and U5.15 EP are on GND, and U5.9 CSPL is on Net-(BT1--). There is no damage risk: the CSPL-to-GND abs max is ±0.3 V, and the drop is only 10 mΩ·I (50 mV at 5 A). The open question is whether the TDFN die measures CSN−GND (which would read ≈0 here) or CSN−CSPL. The separate CSPL pin suggests the latter. That is why this stays MEDIUM and Needs verification. Recent commit "fixed fuel gauge kelvin connect" suggests the topology is deliberate.
+
+#### [LOW] R2-PWR-10 22 µF 0603/10 V output caps lose ~50 % at 3.3 V; VDDCPU total effective capacitance is near the 22 µF minimum
+**Where:** C94 (+3V3), C98, C100, C103 (+1V15_CPU), all CL10A226MP8NUNE (0603 X5R 10 V).
+
+**Issue:** MCP16502 §4.1: "A minimum output capacitor of 22 µF is required for stability". The Curiosity uses 22 µF 0805 parts. At 1.15 V an 0603 part gives about 15–17 µF; +1V15_CPU has C103 + C9 (4.7 µF) + 100 nF parts, about 20 µF effective.
+
+**Recommendation:** Prefer 0805 22 µF (as on the Curiosity) or add one more 10–22 µF on VDDCPU/+3V3.
+
+#### [LOW] R2-PWR-11 Only one SYS capacitor near the charger
+**Where:** C90 22 µF 0603 at (173.93, 131.73), about 3.7 mm from SYS pin 13. C91 10 µF is at the PMIC, about 12 mm away.
+
+**Issue:** BQ25640 Table 5-1: "Connect 20μF close to the SYS pin". At about 4 V, C90 gives about 10 µF effective. The PMIC input caps help through the In2 plane.
+
+**Recommendation:** Add another 10–22 µF (10 V, 0603/0805) next to SYS/L2 pad 2.
+
+#### [LOW] R2-PWR-12 Battery current path vias are small
+**Where:**
+- BT1 is on B.Cu; U4, U5 and R29 are on F.Cu.
+- +BATT: B.Cu 0.8 mm → 2 vias (0.3 mm drill) at (170.31, 132.10) and (170.31, 132.95) → F.Cu BAT zone.
+- BT1−: B.Cu 0.8 mm → 4 vias (0.15 mm drill) at (168.34–168.74, 129.09–129.49) → R29.
+
+**Issue:** The 4 × 0.15 mm vias (each about 0.0095 mm² of barrel copper) carry the full battery current. That is fine at ≤1.5 A but marginal at the 2 A default charge rate plus discharge peaks. Resistance is negligible (≈0.4 mΩ).
+
+**Recommendation:** Use 4–6 vias of 0.3 mm on both battery nets. This matters more if PWR-02 is resolved by raising current capability.
+
+#### [LOW] R2-PWR-14 PWRHLD/LPM driven from the 1.8 V VBAT domain
+**Where:** U1 SHDN (B4) → R26 1 k → IC1 PWRHLD; U1 LPM (A6) → IC1 LPM. Both pins are on the VBAT domain at 1.8 V.
+
+**Issue:** MCP16502 VIH min is 1.5 V, specified only for SVIN 3.6–5.5 V (p.10). With VBAT = 1.8 V the margin is 300 mV, and SVIN runs below 3.6 V on a low battery. It should work (the input leakage is ≤1 µA), but it is outside the datasheet's specified condition. The Curiosity uses a 3 V coin cell.
+
+**Recommendation:** Accept it, or set SELVL1 so that LDO1 = 2.5 V (VBAT range is 1.7–3.6 V). That would also need the JTAGSEL/JP1 consumers checked.
+
+#### [LOW] R2-SAMA-03 R6 (HHSRTUNE) Value is 5k62, but its MPN and LCSC part are 5.6 kΩ
+**Where:** R6, net /SAMA7/HHSRTUNE (U1.K7).
+**Issue:** The Value field says 5k62, which matches the Microchip reference. The ordered part, AC0201FR-075K6L / LCSC C226590, is 5.6 kΩ ±1%. The −0.36 % error is functionally negligible, but the BOM does not match the schematic.
+**Evidence:** The LCSC C226590 page lists YAGEO AC0201FR-075K6L, 5.6 kΩ, ±1 %, 0201. The DS USB host typical connection (§84, p.~3660) shows "5K62 ±1%". The Curiosity UG (DS50003806B Fig 3-10) shows R33 = 5.62K.
+**Recommendation:** Use a 5.62 kΩ 1 % 0201 part (e.g. YAGEO RC0201FR-075K62L or an equivalent JLC basic/extended part), or change the Value to 5k6.
+
+> **Verifier note:** Confirmed. The LCSC C226590 page lists AC0201FR-075K6L, 5.6 kΩ ±1 %, 0201. The schematic Value is 5k62.
+
+> Also reported by the second review's layout reviewer as `LAY-04` (USB PHY tune resistor R6: Value 5k62, ordered part 5.6 kΩ). Pick one value and make Value, MPN and LCSC agree.
+
+#### [LOW] R2-SAMA-04 JTAGSEL jumper JP1 "high" side is tied to +1V8_BATT_CPU instead of +VBAT_SAMA
+**Where:** JP1.3 (B) → +1V8_BATT_CPU. JTAGSEL (U1.H10) is in the VBAT domain. JP2 (VBATSEL) can move VBAT to +3V3.
+**Issue:** If JP2 is moved to +3V3 (VBAT = 3.3 V) and JP1 to the B side for boundary scan, JTAGSEL sees 1.8 V. That is below VIH = 0.7 × VBAT = 2.31 V, so boundary-scan mode is not entered reliably. With the default JP2 setting it works.
+**Evidence:** Pin table: H10 JTAGSEL, rail VBAT, reset PD. Table 85.17: VIH = 0.7 × VDD. Netlist: JP1.3 → +1V8_BATT_CPU; JP2.2 → +VBAT_SAMA.
+**Recommendation:** Connect JP1.3 to +VBAT_SAMA, as was already done for the WKUP pull-up R20.
+
+#### [LOW] R2-SAMA-05 Six vias overlap BGA ball pads; the drill edge sits at the edge of the mask opening
+**Where:** U1 on B.Cu at (196.363, 168.390), −45°. Via centre to ball centre distances:
+- K7 HHSRTUNE: 0.276 mm
+- T9 +1V35_DDR: 0.282 mm
+- H12 BT.DEV_WAKE: 0.295 mm
+- N4 GND: 0.295 mm
+- V4 DDR_A9: 0.294 mm
+- V5 DDR_A2: 0.294 mm
+
+**Issue:** The vias are 0.30/0.15 mm and the pads 0.30 mm with a 0.05 mm mask margin, giving a 0.40 mm mask opening. At these distances the via annulus overlaps the ball pad (same net, so no short). The 0.15 mm drill edge lands about 0.20 mm from the ball centre, right at the mask-opening edge. With normal mask misregistration (about ±50 µm) part of the tented hole can be exposed inside the opening. Solder could then wick or void into the hole, risking open or weak joints. The DDR address balls V4/V5 are the critical ones.
+**Evidence:** pcb parse of the vias under the BGA: 186 vias, all through-hole 0.3/0.15, tenting front/back = yes, filling/capping = no. No via is closer than 0.276 mm to any ball, so there is no real via-in-pad.
+**Recommendation:** Move these six vias out to ≥ 0.33 mm from the ball centre, keeping the standard dog-bone at the 0.46 mm diagonal. Alternatively, order epoxy-filled and capped vias.
+
+#### [INFO] R2-SAMA-09 Debug UART net names are from the adapter's point of view
+UART_SAMBA_TX is on PD19 = FLEXCOM6_IO1 = SoC **RXD**, and UART_SAMBA_RX is on PD18 = FLEXCOM6_IO0 = SoC **TXD** (FLEXCOM mapping table, DS p.~2700: IO0 = TXD, IO1 = RXD). Electrically this is correct for connecting a USB-UART adapter's TX to J1.2. Make sure the silkscreen/README states which convention is used.
+
+#### [INFO] R2-SAMA-10 HHSRTUNE value: the datasheet contradicts itself, and the design follows Curiosity
+DS Fig 81.2 (USB subsystem, p.3610) shows "REXT = 200 Ohm ±1%". The USB Host chapter figure (p.~3660) and the SAMA7D65 Curiosity (R33 5.62K) use 5.62 kΩ, with the 10 pF cap DNP. The design uses 5k62 (see SAMA-03) with C2 9 pF DNP, consistent with the reference board.
+
+#### [INFO] R2-DDR-07 Minor reference-plane gaps where traces pass foreign through-vias
+Data and addr/ctl run over solid GND fills (In4 for B.Cu, In1 for F.Cu) with no split crossings. The only non-referenced spots, apart from each net's own via transitions, are 0.3–0.5 mm passes about 0.22 mm from the centre of other nets' through-vias (antipads):
+- CKE past the ~RESET via (195.28,153.49)
+- A13 and A2 past +1V35 vias
+- A13 and ODT past the VREF via (196.4,157.5)
+- DQM1 and DQS1+ past a +1V35 via (198.7,160.3)
+- DQ3 past a +3V3 via (186.9,163.2)
+
+Each is a few-ps discontinuity: harmless at 533 MHz, worth avoiding on a respin.
+
+#### [INFO] R2-DDR-09 Pad-to-die (package) delays not included
+No pad in U1 or U2 carries a die_length/die_delay, so lane windows are PCB-only (the journal says Microchip's package lengths were requested). At DDR3-1066 with PHY read-gate/DQS training and write leveling, a few mm of package skew is irrelevant. Add the values to the U1 pads when they arrive so KiCad's tuner includes them.
+
+#### [LOW] R2-CON-13 External slot (J7, XYECONN TF-015) card-detect switch type not stated in the data sheet (Needs verification)
+**Where:** J7 pad 9 (Cd) → /SAMA7/EXT.CD (R54 10 k to +3V3) → U1.V15 PA16 function B SDMMC0_CD.
+**Issue:** The XYECONN drawing defines the Cd pad but not whether the switch is normally open or normally closed, nor what it closes to. The symbol assumes it closes to the shell (GND) on insertion, which gives correct active-low CD. Given CON-01, verify it.
+Footprint check: pins 1–8 at 1.10 pitch, Cd 1.10 beyond pin 8, pads 0.7 × 1.6, holes 8.00 apart at 10.20 from the pin row all match the drawing. The top-left shell tab is at y = −8.9 against −9.25 for the top-right tab (the drawing appears to show both at 9.25). That is a 0.35 mm offset on a 1.5 mm tab (still overlaps). Needs verification against the 3D model.
+**Recommendation:** Meter the switch on a sample. If it is normally closed, handle it as in CON-01 (`cd-inverted`).
+
+#### [INFO] R2-CON-16 USB-C receptacle position relative to the board edge
+HRO drawing: PCB edge 5.79 mm from the front-slot line. The footprint front slot is at y = 195.11, so the expected edge is 200.90; the actual edge is 200.60. The receptacle overhangs 0.3 mm more than HRO recommends. Check the case opening and plug seating in the CAD. The footprint itself matches the HRO recommended layout (pads, Ø0.65 holes 5.78 apart, slots 2.0/1.6, 4.18 pitch).
+
+#### [MEDIUM] R2-AUD-02 Jack detect only works while the codec outputs are biased, is not interrupt-capable, and the 2.5 mm detect depends on how OUT2M is configured
+**Where:**
+- J4.TN → /Audio/~{DET}_3.5mm → U1.G8 (PC3/AD0), with R41 100 kΩ to GND.
+- J5.TN → /Audio/~{DET}_2.5mm → U1.H7 (PC10/AD5), with R42 100 kΩ to GND.
+
+**Issue:**
+- With no plug inserted, TN is shorted to the tip, so DET reads the output common-mode (1.65 V). With a plug inserted, R41/R42 pull DET to 0 V.
+- When the TAC5212 is in sleep (the normal idle state, under 10 µA) or the output driver is disabled, the tip is not at VCM. DET then reads about 0 V, which means "plugged" whether or not a plug is present. So insertion cannot be detected with the codec asleep. Monitoring requires keeping the DAC/output drivers powered, roughly 16 to 28 mA AVDD per TAC5212 Table 9-1.
+- 1.65 V is inside the SoC's undefined digital input region, so the line has to be read with the ADC (ADVREFP = 2.5 V, so 1.65 V is in range). There is no edge interrupt, so it must be polled or handled with the ADC window comparator.
+- For the 2.5 mm jack, the tip is OUT2M. In the 3.5 mm pseudo-differential mode, OUT2M is only biased if OUT2x_CFG = 100 (OUT2M driven as VCOM). With 010 (mono SE on OUT2P), OUT2M is off and DET_2.5mm falsely reads "plugged".
+- The schematic note on the Audio sheet states the opposite polarity ("not plugged in → pulled down") from the circuit and the journal.
+
+**Evidence:**
+- TAC5212 datasheet SLASF23A §6.5: output common mode 1.65 V at AVDD 3.3 V. §9.2.3: sleep mode under 10 µA. Table 7-14 for OUT2x_CFG.
+- Netlist lines for /Audio/~{DET}_3.5mm and /Audio/~{DET}_2.5mm.
+- SAMA7D65 pinout table: G8 = PC3/AD0 and H7 = PC10/AD5, both VDDIN33 GPIO with ADC function.
+
+**Recommendation:** For detection independent of the codec, connect the other end of the TN switch to GND and pull DET up to 3.3 V with 100 kΩ to a GPIO. That gives an active-high "unplugged", digital-level, interrupt-capable signal. Alternatively keep the current scheme and document that OUT2 must be in mode 100 and the output stage stays on. Fix the sheet note.
+
+> **Verifier note:** Confirmed: TAC5212 output common mode is 1.65 V at AVDD 3.3 V (§6.5), and the nets are as stated (DET_2.5mm: J5.TN, R42, U1.H7 = PC10/AD5; DET_3.5mm: J4.TN, R41, U1.G8 = PC3/AD0). One more problem: PC3 and PC10 come out of reset as "PIO, I, PU, ST" (pinout_table.html), and RPULL is 60–140 kΩ (DS Table 85.17). That pull-up forms a divider with the 100 kΩ R41/R42, so a plugged jack reads about 1.4–2.1 V instead of 0 V. The DT/pinctrl must disable the pull-up on both pins (bias-disable) before DET can be read.
+
+#### [LOW] R2-AUD-05 The 2 Vrms claim only holds for high-impedance balanced loads; the 3.5 mm output is limited to 1 Vrms
+**Where:** README "2Vrms in balanced mode".
+**Issue:**
+- The datasheet (§6.5, DAC full-scale) gives 2 Vrms for the differential output and 1 Vrms for pseudo-differential/SE at AVDD 3.3 V. The README statement is therefore correct only for the 2.5 mm balanced output.
+- Headphone drive is specified as 62.5 mW into 16 Ω SE (about 88 mA peak per pin). 2 Vrms balanced into 16 Ω would need twice that current, so 2 Vrms is reachable into roughly 32 Ω or more.
+- The 3.5 mm output is capped at 1 Vrms.
+
+**Recommendation:** State the load condition in the README. Use OUTxx_DRIVE = headphone (1d) for both jacks.
+
+#### [LOW] R2-TP-02 No series resistors on the IQS7211E Rx/Tx lines
+**Issue:** Datasheet Table 3.2 footnote iv recommends a nominal 470 Ω series resistance for EMI and ESD robustness. Rx and Tx route directly to the electrodes, and the touchpad surface is user-touched. The 0 Ω minimum is allowed.
+**Recommendation:** Add 470 Ω 0201 resistors next to U1 if space permits.
+
+#### [LOW] R2-TP-04 DRV2605L REG and VDD capacitor placement
+**Issue:** U7 is on the bottom side at (179.75, 150.65). C125 (REG, 1 µF) is about 4.2 mm away, and C124 (VDD, 1 µF) is on the top side through vias. The datasheet requires 1 µF on each pin, and the values are correct.
+**Recommendation:** Move C125 and C124 adjacent to pins 1 and 10 on the same side in the next spin.
+
+#### [MEDIUM] R2-LAY-03 Stock risk: several BOM parts show 0 or low stock at LCSC
+**Where:** C668346 GRM033Z71C104KE14D 100 nF 0201: used 76x, LCSC stock 0, JLC "Extended" (checked on the JLC part page). C29266 CL05A105KO5NNNC 1 uF 0402: 13x main + 3x touchpad, stock 0, Extended (JLC page). C15525 CL05A106MQ5NUNC 10 uF 0402: 6x, stock 0, Basic (JLC page). C189893 BT1 JST SM02B-GHS-TB: stock 0. C350946 MAX17260SETD+: stock 25. C391305 DFE252012P-2R2M: stock 60 (5 per board).
+**Issue:** At order time JLC will hold or reject these lines unless its own stock differs. The 100 nF 0201 alone is 76 placements.
+**Evidence:** LCSC product API JSON in SCR/layout_lcsc/C*.json (field stockNumber). JLC part-detail pages for C668346, C29266, C15525 and C86295.
+**Recommendation:** Check JLC's parts library before ordering. Pre-order (JLC "Order parts" / private stock), or substitute in-stock equivalents with the same value, voltage and dielectric. Prefer JLC Basic parts for the 1 uF, 22 uF, 10 k, 100 k, 1 k and 47 k positions to avoid the extended-part loading fee per unique part. Candidate Basic numbers, not verified here: 1 uF 0402 C52923, 4.7 uF 0402 C23733, 22 uF 0603 C59461, 10 k 0402 C25744, 100 k 0402 C25741, 1 k 0402 C11702, 47 k 0402 C25792. The two capacitors have different voltage/tolerance codes from the parts they would replace, so recheck ratings before swapping.
+
+> **Verifier note (time-sensitive):** I re-queried the same LCSC API on 2026-11-28, a few hours after the reviewer's snapshot in SCR/layout_lcsc. Results:
+>
+> | Part | Description | Stock (reviewer) | Stock (re-check) |
+> |---|---|---|---|
+> | C668346 | 100 nF 0201 | 0 | 160 |
+> | C29266 | 1 µF 0402 | 0 | 0 |
+> | C15525 | 10 µF 0402 | 0 | **270 000** |
+> | C189893 | BT1 connector | 0 | 0 |
+> | C350946 | MAX17260 | 25 | 25 |
+> | C391305 | inductor | 60 | 160 |
+>
+> The C15525 line is not a stock risk. C668346 (76 per board) and C29266 (16 per board) still are: 160 pcs covers about 2 boards. The JLC part pages did not show stock to my fetcher, so the reviewer's Basic/Extended labels were not re-confirmed. Stock moves daily, so check JLC's parts library at order time. MEDIUM stands.
+
+#### [LOW] R2-LAY-12 DNP option parts have no footprint on the PCB (cannot be fitted later)
+**Where:** C2 (9 pF on HHSRTUNE), C121 (100 nF on /Display/DISP), D2 (ESD441 on VBUS), D3 and D4 (ESD441 on CC2/CC1). All dnp = True and absent from meko.kicad_pcb, with no footprint mismatch reported by DRC parity, so they are excluded from the board.
+**Issue:** A DNP footprint normally exists so the part can be added later. Here there are no pads at all. For D2-D4 this means VBUS and CC have no ESD/surge protection footprint. Whether that is acceptable is the USB/power reviewer's call.
+**Recommendation:** If they are intended as options, put the footprints on the board (with DNP, so they are kept out of BOM and CPL). Otherwise delete the symbols.
+
+> **Verifier note:** Confirmed:
+> - All five symbols carry `(in_bom no) (on_board no) (dnp yes)`: D2–D4 in usb.kicad_sch, C2 in sama.kicad_sch, C121 in display.kicad_sch.
+> - A parse of meko.kicad_pcb finds no D2, D3, D4, C2 or C121 footprint.
+>
+> For D2–D4 this is a documented choice: the schematic notes say "No ESD protection added for these nets / For first protype this is fine / Will be added later". The USB/ESD severity is carried by CON-04 (MEDIUM), so LOW is right here.
+
+#### [LOW] R2-LAY-14 J2 (SWD header) inner-plane copper is 0.275 mm from the PTH hole wall
+**Where:** J2 pins 1-10 (0.65 mm holes, 1.27 mm pitch) at (180.0, 163.96), on In1/In2/In3/In4.
+**Issue:** JLC lists "inner layer PTH pad hole to copper 0.3 mm". Measured 0.275 mm (pad clearance 0.1 mm around a 1.0 mm annulus). J3 shell slots are at 0.300 mm. Vias are fine: the board's 0.2 mm hole clearance matches JLC's "inner layer via hole to copper 0.2 mm".
+**Recommendation:** Add a local clearance of 0.15 mm on J2 pads, or accept a possible engineering query.
