@@ -1,3 +1,6 @@
+> [!CAUTION]
+> This file was made by Claude, and it contains mistakes. Do you your research PLS before trusting any of this. It might contain some hot bs.
+
 # Meko v3: Hardware Design Review
 
 *Review date: 2026-11-22; updated 2026-11-27 with the owner's later fixes and design decisions (see "Resolved since the review" and "Accepted by design"); combined on 2026-11-28 with an independent second review (see "Second independent review"). Covers the main board (`hardware/pcb`) and the touchpad board (`hardware/pcb_touchpad`) as they stood in the working tree after the owner's two fixes: the WiFi SDMMC pull-ups moved to the correct rail, and C123 (10 µF) added on the BQ25640 BAT pin.*
