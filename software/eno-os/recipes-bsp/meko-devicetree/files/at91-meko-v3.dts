@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device tree for the Meko V3 handheld (Microchip SAMA7D65).
+ */
+/dts-v1/;
+#include "sama7d65-pinfunc.h"
+#include "sama7d65.dtsi"
+#include <dt-bindings/mfd/atmel-flexcom.h>
+#include <dt-bindings/pinctrl/at91.h>
+
+/ {
+	model = "Meko V3";
+	compatible = "gensis,meko-v3", "microchip,sama7d65",
+		     "microchip,sama7d6", "microchip,sama7";
+
+	aliases {
+		serial0 = &uart6;
+		mmc0 = &sdmmc1;
+		i2c0 = &i2c0;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@60000000 {
+		device_type = "memory";
+		reg = <0x60000000 0x20000000>;	/* 512 MiB */
+	};
+
+	/* Battery/charger system rail that feeds the PMIC */
+	reg_vsys: regulator-vsys {
+		compatible = "regulator-fixed";
+		regulator-name = "VSYS";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+	};
+};
+
+/* Lets CPU frequency scaling raise VDDCPU before raising the clock */
+&cpu0 {
+	cpu-supply = <&vddcpu>;
+};
+
+/* Debug UART: FLEXCOM6, PD18 = TX, PD19 = RX */
+&flx6 {
+	atmel,flexcom-mode = <ATMEL_FLEXCOM_MODE_USART>;
+	status = "okay";
+};
+
+&uart6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_uart6_default>;
+	status = "okay";
+};
+
+/* Shared I2C bus: FLEXCOM0, PC7 = SDA, PC6 = SCL */
+&flx0 {
+	atmel,flexcom-mode = <ATMEL_FLEXCOM_MODE_TWI>;
+	status = "okay";
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_i2c0_default>;
+	i2c-analog-filter;
+	i2c-digital-filter;
+	i2c-digital-filter-width-ns = <35>;
+	status = "okay";
+
+	pmic@5b {
+		compatible = "microchip,mcp16502";
+		reg = <0x5b>;
+		lvin-supply = <&reg_vsys>;
+		pvin1-supply = <&reg_vsys>;
+		pvin2-supply = <&reg_vsys>;
+		pvin3-supply = <&reg_vsys>;
+		pvin4-supply = <&reg_vsys>;
+
+		regulators {
+			vdd_3v3: VDD_IO {		/* OUT1: +3V3 */
+				regulator-name = "VDD_IO";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+			};
+
+			vddioddr: VDD_DDR {		/* OUT2: +1V35_DDR */
+				regulator-name = "VDD_DDR";
+				regulator-min-microvolt = <1350000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-always-on;
+			};
+
+			vddcore: VDD_CORE {		/* OUT3: +1V15_CORE, factory default */
+				regulator-name = "VDD_CORE";
+				regulator-min-microvolt = <1150000>;
+				regulator-max-microvolt = <1150000>;
+				regulator-always-on;
+			};
+
+			vddcpu: VDD_OTHER {		/* OUT4: +1V15_CPU, scaled with CPU speed */
+				regulator-name = "VDD_OTHER";
+				regulator-min-microvolt = <1050000>;
+				regulator-max-microvolt = <1250000>;
+				regulator-ramp-delay = <3125>;
+				regulator-always-on;
+			};
+
+			vldo1: LDO1 {			/* +1V8_BATT_CPU */
+				regulator-name = "LDO1";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+			};
+
+			vldo2: LDO2 {			/* +1V8: VDDIOP1, VDDSDMMC2, VDDQSPI0, Wi-Fi. Off at power-up! */
+				regulator-name = "LDO2";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+			};
+		};
+	};
+};
+
+/* Internal boot SD card: SDMMC1, 3.3 V I/O only */
+&sdmmc1 {
+	bus-width = <4>;
+	no-1-8-v;
+	sdhci-caps-mask = <0x0 0x00200000>;	/* no high-speed mode, as on Microchip's board */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_sdmmc1_default>;
+	status = "okay";
+};
+
+&main_xtal {
+	clock-frequency = <24000000>;
+};
+
+&slow_xtal {
+	clock-frequency = <32768>;
+};
+
+&pioa {
+	pinctrl_uart6_default: uart6-default {
+		pinmux = <PIN_PD18__FLEXCOM6_IO0>,
+			 <PIN_PD19__FLEXCOM6_IO1>;
+		bias-disable;
+	};
+
+	pinctrl_i2c0_default: i2c0-default {
+		pinmux = <PIN_PC7__FLEXCOM0_IO0>,
+			 <PIN_PC6__FLEXCOM0_IO1>;
+		bias-disable;
+	};
+
+	pinctrl_sdmmc1_default: sdmmc1-default {
+		cmd-data {
+			pinmux = <PIN_PB22__SDMMC1_CMD>,
+				 <PIN_PB24__SDMMC1_DAT0>,
+				 <PIN_PB25__SDMMC1_DAT1>,
+				 <PIN_PB26__SDMMC1_DAT2>,
+				 <PIN_PB27__SDMMC1_DAT3>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+
+		ck-cd {
+			pinmux = <PIN_PB23__SDMMC1_CK>,
+				 <PIN_PB29__SDMMC1_CD>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+};

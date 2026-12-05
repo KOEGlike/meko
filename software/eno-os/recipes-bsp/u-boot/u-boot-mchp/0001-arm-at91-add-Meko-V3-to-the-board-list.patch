@@ -1,0 +1,34 @@
+From: Marcell Balazs <koeglike@proton.me>
+Subject: [PATCH] arm: at91: add Meko V3 to the board list
+
+Register the Meko V3 board in the AT91 board choice and source its
+Kconfig. The board's own files (board/gensis/meko_v3, its defconfig,
+config header and device tree) are added by the recipe as plain files.
+
+Upstream-Status: Inappropriate [board-specific]
+---
+ arch/arm/mach-at91/Kconfig | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm/mach-at91/Kconfig b/arch/arm/mach-at91/Kconfig
+--- a/arch/arm/mach-at91/Kconfig
++++ b/arch/arm/mach-at91/Kconfig
+@@ -338,6 +338,10 @@ config TARGET_SAMA7D65_CURIOSITY
+ 	select BOARD_LATE_INIT
+ 	imply OF_UPSTREAM
+
++config TARGET_MEKO_V3
++	bool "Meko V3 handheld"
++	select SAMA7D65
++
+ config TARGET_TAURUS
+ 	bool "Support taurus"
+ 	select AT91SAM9G20
+@@ -411,6 +415,7 @@ source "board/atmel/sama7g54_curiosity_pro/Kconfig"
+ source "board/atmel/sama7d65eb/Kconfig"
+ source "board/atmel/sama7d65_curiosity/Kconfig"
+ source "board/atmel/sama7d65_curiosity_pro/Kconfig"
++source "board/gensis/meko_v3/Kconfig"
+ source "board/atmel/sama5d2_ptc_ek/Kconfig"
+ source "board/atmel/sama5d2_xplained/Kconfig"
+ source "board/atmel/sama5d27_som1_ek/Kconfig"
