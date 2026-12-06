@@ -8,7 +8,8 @@ inherit devicetree
 COMPATIBLE_MACHINE = "^meko-v3$"
 
 SRC_URI = "file://at91-meko-v3.dts \
-           file://meko-v3-common.dtsi"
+           file://meko-v3-common.dtsi \
+           file://meko-v3-power.dtsi"
 
 # devicetree.bbclass throws away dtc's warnings when compilation succeeds.
 # Re-run dtc on the preprocessed files so its checks show up as BitBake warnings.

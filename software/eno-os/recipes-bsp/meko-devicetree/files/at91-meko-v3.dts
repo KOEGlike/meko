@@ -7,6 +7,7 @@
  */
 /dts-v1/;
 #include "meko-v3-common.dtsi"
+#include "meko-v3-power.dtsi"
 
 / {
 	aliases {
@@ -26,63 +27,6 @@
 /* Lets CPU frequency scaling raise VDDCPU before raising the clock */
 &cpu0 {
 	cpu-supply = <&vddcpu>;
-};
-
-&i2c0 {
-	pmic@5b {
-		compatible = "microchip,mcp16502";
-		reg = <0x5b>;
-		lvin-supply = <&reg_vsys>;
-		pvin1-supply = <&reg_vsys>;
-		pvin2-supply = <&reg_vsys>;
-		pvin3-supply = <&reg_vsys>;
-		pvin4-supply = <&reg_vsys>;
-
-		regulators {
-			vdd_3v3: VDD_IO {		/* OUT1: +3V3 */
-				regulator-name = "VDD_IO";
-				regulator-min-microvolt = <3300000>;
-				regulator-max-microvolt = <3300000>;
-				regulator-always-on;
-			};
-
-			vddioddr: VDD_DDR {		/* OUT2: +1V35_DDR */
-				regulator-name = "VDD_DDR";
-				regulator-min-microvolt = <1350000>;
-				regulator-max-microvolt = <1350000>;
-				regulator-always-on;
-			};
-
-			vddcore: VDD_CORE {		/* OUT3: +1V15_CORE, factory default */
-				regulator-name = "VDD_CORE";
-				regulator-min-microvolt = <1150000>;
-				regulator-max-microvolt = <1150000>;
-				regulator-always-on;
-			};
-
-			vddcpu: VDD_OTHER {		/* OUT4: +1V15_CPU, scaled with CPU speed */
-				regulator-name = "VDD_OTHER";
-				regulator-min-microvolt = <1050000>;
-				regulator-max-microvolt = <1250000>;
-				regulator-ramp-delay = <3125>;
-				regulator-always-on;
-			};
-
-			vldo1: LDO1 {			/* +1V8_BATT_CPU */
-				regulator-name = "LDO1";
-				regulator-min-microvolt = <1800000>;
-				regulator-max-microvolt = <1800000>;
-				regulator-always-on;
-			};
-
-			vldo2: LDO2 {			/* +1V8: VDDIOP1, VDDSDMMC2, VDDQSPI0, Wi-Fi. Off at power-up! */
-				regulator-name = "LDO2";
-				regulator-min-microvolt = <1800000>;
-				regulator-max-microvolt = <1800000>;
-				regulator-always-on;
-			};
-		};
-	};
 };
 
 /* External hotswap SD card: SDMMC0, 3.3 V I/O only */
