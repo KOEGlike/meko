@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
 FILESEXTRAPATHS:prepend := "${THISDIR}/../meko-devicetree/files:"
 
@@ -8,11 +9,11 @@ SRC_URI:append:meko-v3 = " file://0001-arm-at91-add-Meko-V3-to-the-board-list.pa
 # U-Boot source tree, copied over it after unpacking
 SRC_URI:append:meko-v3 = " file://meko-v3"
 
-# Device tree shared with Linux (recipes-bsp/meko-devicetree)
-SRC_URI:append:meko-v3 = " file://at91-meko-v3.dts"
+# Device tree parts shared with Linux (recipes-bsp/meko-devicetree)
+SRC_URI:append:meko-v3 = " file://meko-v3-common.dtsi"
 
 meko_add_board_files() {
     cp -r ${UNPACKDIR}/meko-v3/. ${S}/
-    cp ${UNPACKDIR}/at91-meko-v3.dts ${S}/arch/arm/dts/
+    cp ${UNPACKDIR}/meko-v3-common.dtsi ${S}/arch/arm/dts/
 }
 do_patch[prefuncs] += "meko_add_board_files"

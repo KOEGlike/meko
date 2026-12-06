@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build optimization, change these according to your number of cpus available.
 # Run `$ nproc` to see how many you can allocate to Yocto/bitbake.
 PARALLEL_MAKE = "-j 16"

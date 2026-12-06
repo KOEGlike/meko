@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 SUMMARY = "Device tree for the Meko V3"
 LICENSE = "GPL-2.0-or-later | MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
@@ -6,7 +7,8 @@ inherit devicetree
 
 COMPATIBLE_MACHINE = "^meko-v3$"
 
-SRC_URI = "file://at91-meko-v3.dts"
+SRC_URI = "file://at91-meko-v3.dts \
+           file://meko-v3-common.dtsi"
 
 # devicetree.bbclass throws away dtc's warnings when compilation succeeds.
 # Re-run dtc on the preprocessed files so its checks show up as BitBake warnings.

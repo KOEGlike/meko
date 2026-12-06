@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device tree for the Meko V3 handheld (Microchip SAMA7D65), U-Boot.
+ *
+ * Only the boot essentials shared with Linux (meko-v3-common.dtsi, copied in
+ * from recipes-bsp/meko-devicetree by the .bbappend). U-Boot-only additions
+ * are in at91-meko-v3-u-boot.dtsi, which U-Boot includes automatically.
+ */
+/dts-v1/;
+#include "meko-v3-common.dtsi"

@@ -1,32 +1,16 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Device tree for the Meko V3 handheld (Microchip SAMA7D65).
+ * Device tree for the Meko V3 handheld (Microchip SAMA7D65), Linux.
+ *
+ * The boot essentials shared with U-Boot are in meko-v3-common.dtsi;
+ * this file adds everything only Linux uses.
  */
 /dts-v1/;
-#include "sama7d65-pinfunc.h"
-#include "sama7d65.dtsi"
-#include <dt-bindings/mfd/atmel-flexcom.h>
-#include <dt-bindings/pinctrl/at91.h>
+#include "meko-v3-common.dtsi"
 
 / {
-	model = "Meko V3";
-	compatible = "gensis,meko-v3", "microchip,sama7d65",
-		     "microchip,sama7d6", "microchip,sama7";
-
 	aliases {
-		serial0 = &uart6;
-		mmc0 = &sdmmc1;
 		mmc1 = &sdmmc0;
-		i2c0 = &i2c0;
-	};
-
-	chosen {
-		stdout-path = "serial0:115200n8";
-	};
-
-	memory@60000000 {
-		device_type = "memory";
-		reg = <0x60000000 0x20000000>;	/* 512 MiB */
 	};
 
 	/* Battery/charger system rail that feeds the PMIC */
@@ -44,32 +28,7 @@
 	cpu-supply = <&vddcpu>;
 };
 
-/* Debug UART: FLEXCOM6, PD18 = TX, PD19 = RX */
-&flx6 {
-	atmel,flexcom-mode = <ATMEL_FLEXCOM_MODE_USART>;
-	status = "okay";
-};
-
-&uart6 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_uart6_default>;
-	status = "okay";
-};
-
-/* Shared I2C bus: FLEXCOM0, PC7 = SDA, PC6 = SCL */
-&flx0 {
-	atmel,flexcom-mode = <ATMEL_FLEXCOM_MODE_TWI>;
-	status = "okay";
-};
-
 &i2c0 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_i2c0_default>;
-	i2c-analog-filter;
-	i2c-digital-filter;
-	i2c-digital-filter-width-ns = <35>;
-	status = "okay";
-
 	pmic@5b {
 		compatible = "microchip,mcp16502";
 		reg = <0x5b>;
@@ -126,17 +85,7 @@
 	};
 };
 
-/* Internal boot SD card: SDMMC1, 3.3 V I/O only */
-&sdmmc1 {
-	bus-width = <4>;
-	no-1-8-v;
-	// sdhci-caps-mask = <0x0 0x00200000>;	/* no high-speed mode */
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_sdmmc1_default>;
-	status = "okay";
-};
-
-/* External hotswap SD card: SDMMC1, 3.3 V I/O only */
+/* External hotswap SD card: SDMMC0, 3.3 V I/O only */
 &sdmmc0 {
 	bus-width = <4>;
 	no-1-8-v;
@@ -146,46 +95,7 @@
 	status = "okay";
 };
 
-&main_xtal {
-	clock-frequency = <24000000>;
-};
-
-&slow_xtal {
-	clock-frequency = <32768>;
-};
-
 &pioa {
-	pinctrl_uart6_default: uart6-default {
-		pinmux = <PIN_PD18__FLEXCOM6_IO0>,
-			 <PIN_PD19__FLEXCOM6_IO1>;
-		bias-disable;
-	};
-
-	pinctrl_i2c0_default: i2c0-default {
-		pinmux = <PIN_PC7__FLEXCOM0_IO0>,
-			 <PIN_PC6__FLEXCOM0_IO1>;
-		bias-disable;
-	};
-
-	pinctrl_sdmmc1_default: sdmmc1-default {
-		cmd-data {
-			pinmux = <PIN_PB22__SDMMC1_CMD>,
-				 <PIN_PB24__SDMMC1_DAT0>,
-				 <PIN_PB25__SDMMC1_DAT1>,
-				 <PIN_PB26__SDMMC1_DAT2>,
-				 <PIN_PB27__SDMMC1_DAT3>;
-			slew-rate = <0>;
-			bias-disable;
-		};
-
-		ck-cd {
-			pinmux = <PIN_PB23__SDMMC1_CK>,
-				 <PIN_PB29__SDMMC1_CD>;
-			slew-rate = <0>;
-			bias-disable;
-		};
-	};
-
 	pinctrl_sdmmc0_default: sdmmc0-default {
 		cmd-data {
 			pinmux = <PIN_PA1__SDMMC0_CMD>,
@@ -198,8 +108,9 @@
 		};
 
 		ck-cd {
+			/* Microchip's pinfunc.h spells this one "SDMMCo" (lowercase o) */
 			pinmux = <PIN_PA0__SDMMC0_CK>,
-				 <PIN_PA16__SDMMC0_CD>;
+				 <PIN_PA16__SDMMCo_CD>;
 			slew-rate = <0>;
 			bias-disable;
 		};
