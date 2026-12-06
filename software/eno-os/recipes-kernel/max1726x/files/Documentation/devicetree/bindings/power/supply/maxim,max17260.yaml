@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/power/supply/maxim,max17260.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Maxim MAX17260 ModelGauge m5 EZ fuel gauge
+
+maintainers:
+  - Marcell Balazs <koeglike@proton.me>
+
+description: |
+  Fuel gauge for single-cell Li-ion batteries with an external current sense
+  resistor, as used by the max1726x_battery driver (recipes-kernel/max1726x).
+
+  After a power-on reset of the gauge, the driver loads Maxim's EZ battery
+  model from the battery described by monitored-battery: its capacity
+  (charge-full-design-microamp-hours, required for this), charge
+  termination current, empty voltage (voltage-min-design-microvolt) and
+  charge voltage (constant-charge-voltage-max-microvolt). Without
+  monitored-battery the gauge keeps its built-in default model.
+
+allOf:
+  - $ref: /schemas/power/supply/power-supply.yaml#
+
+properties:
+  compatible:
+    const: maxim,max17260
+
+  reg:
+    const: 0x36
+
+  interrupts:
+    maxItems: 1
+    description:
+      The ALRT pin, an open-drain, active-low output. Alerts are raised when
+      the battery leaves the voltage and temperature limits of the
+      monitored-battery node.
+
+  shunt-resistor-micro-ohms:
+    description: Current sense resistor.
+    default: 10000
+
+  monitored-battery: true
+
+  power-supplies: true
+
+required:
+  - compatible
+  - reg
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    battery: battery {
+        compatible = "simple-battery";
+        charge-full-design-microamp-hours = <1500000>;
+        charge-term-current-microamp = <60000>;
+        voltage-min-design-microvolt = <3300000>;
+        voltage-max-design-microvolt = <4200000>;
+        constant-charge-voltage-max-microvolt = <4200000>;
+        alert-celsius = <0 50>;
+    };
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        fuel-gauge@36 {
+            compatible = "maxim,max17260";
+            reg = <0x36>;
+            interrupt-parent = <&gpio>;
+            interrupts = <31 IRQ_TYPE_EDGE_FALLING>;
+            shunt-resistor-micro-ohms = <10000>;
+            monitored-battery = <&battery>;
+        };
+    };

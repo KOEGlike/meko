@@ -30,7 +30,7 @@ addtask dtc_check after do_compile before do_install
 DEPENDS += "python3-dtschema-native"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/../../recipes-kernel/max1726x/files:"
-SRC_URI += "file://Documentation/devicetree/bindings/power/supply/maxim,max1726x.yaml"
+SRC_URI += "file://Documentation/devicetree/bindings/power/supply/maxim,max17260.yaml"
 
 # Warnings we accept, one per line: almost all come from Microchip's
 # sama7d65.dtsi using compatibles its kernel's bindings don't list yet.
@@ -39,19 +39,27 @@ SRC_URI += "file://Documentation/devicetree/bindings/power/supply/maxim,max1726x
 SRC_URI += "file://dt-validate-known.txt"
 
 do_dt_validate() {
-    kernel_bindings=${STAGING_KERNEL_DIR}/Documentation/devicetree/bindings
     our_bindings=${UNPACKDIR}/Documentation/devicetree/bindings
     known=${UNPACKDIR}/dt-validate-known.txt
 
+    # Put our bindings into a copy of the kernel's, as if they were part of
+    # it: dt-doc-validate only resolves a $ref within the tree the binding
+    # sits in (e.g. /schemas/power/supply/power-supply.yaml)
+    bindings=${B}/bindings
+    rm -rf $bindings
+    cp -r ${STAGING_KERNEL_DIR}/Documentation/devicetree/bindings $bindings
+    (cd $our_bindings && find . -name '*.yaml') > ${B}/our-bindings.txt
+    cp -r $our_bindings/. $bindings/
+
     # Our bindings must themselves be valid binding documents
-    for yaml in $(find $our_bindings -name '*.yaml'); do
-        out=$(dt-doc-validate -u $kernel_bindings "$yaml" 2>&1) || bbfatal "invalid binding $yaml: $out"
+    for yaml in $(cat ${B}/our-bindings.txt); do
+        out=$(dt-doc-validate $bindings/$yaml 2>&1) || bbfatal "invalid binding $yaml: $out"
         if [ -n "$out" ]; then
             bbwarn "binding check for $(basename $yaml): $out"
         fi
     done
 
-    dt-mk-schema -j $kernel_bindings $our_bindings > ${B}/processed-schema.json
+    dt-mk-schema -j $bindings > ${B}/processed-schema.json
 
     rm -f ${B}/dt-validate.log
     for dtb in ${B}/*.dtb; do
