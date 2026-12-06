@@ -1506,12 +1506,6 @@
 		(uuid "be33c358-91c3-4adb-bc15-948d43a50a2c")
 	)
 	(junction
-		(at 83.82 33.02)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "c64aeec1-758a-4d62-bdc2-7a862e435247")
-	)
-	(junction
 		(at 71.12 53.34)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1754,6 +1748,16 @@
 			(type default)
 		)
 		(uuid "11f2002c-301e-4a66-b87f-580825c56a7c")
+	)
+	(wire
+		(pts
+			(xy 90.17 77.47) (xy 90.17 78.74)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "14eabf69-6cfa-4f04-abc6-3a141fee2e08")
 	)
 	(wire
 		(pts
@@ -2024,16 +2028,6 @@
 			(type default)
 		)
 		(uuid "67b5a973-38d2-4839-9bdd-41bd73a8480f")
-	)
-	(wire
-		(pts
-			(xy 83.82 33.02) (xy 90.17 33.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "69823fbe-173b-421d-90c7-1ab9e7c8a0f1")
 	)
 	(wire
 		(pts
@@ -2365,6 +2359,16 @@
 		)
 		(uuid "d5108612-38b4-4206-a4c5-2adada69f070")
 	)
+	(wire
+		(pts
+			(xy 90.17 72.39) (xy 90.17 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d5c6c27b-c4dd-4eb0-9e02-787b76f85f40")
+	)
 	(bus
 		(pts
 			(xy 41.91 45.72) (xy 41.91 68.58)
@@ -2464,26 +2468,6 @@
 			(type default)
 		)
 		(uuid "ef90e93e-9435-43e9-83a5-e0eb10e2d1d7")
-	)
-	(wire
-		(pts
-			(xy 90.17 39.37) (xy 90.17 71.12)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f08163db-9e6a-4ad2-b2f5-cda93128fd87")
-	)
-	(wire
-		(pts
-			(xy 90.17 33.02) (xy 90.17 34.29)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f2c2729a-411e-4213-907e-6272acd8a728")
 	)
 	(wire
 		(pts
@@ -3012,6 +2996,83 @@
 			(project "meko"
 				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
 					(reference "R43")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 99.06 68.58 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0f0bc0cf-792d-4af9-8a16-868ea24966a2")
+		(property "Reference" "#PWR0123"
+			(at 102.87 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 93.726 68.58 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 99.06 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 99.06 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 99.06 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "81e8c3c8-a4b4-4af8-a093-28485e21835b")
+		)
+		(instances
+			(project "meko"
+				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
+					(reference "#PWR0123")
 					(unit 1)
 				)
 			)
@@ -3927,7 +3988,7 @@
 	)
 	(symbol
 		(lib_id "Device:R_Small")
-		(at 90.17 36.83 0)
+		(at 90.17 74.93 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3937,7 +3998,7 @@
 		(dnp no)
 		(uuid "7af93f65-5d5b-48b3-81ee-610a4feb8d2f")
 		(property "Reference" "R48"
-			(at 93.218 36.195 0)
+			(at 93.218 74.295 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3947,7 +4008,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 92.964 37.846 0)
+			(at 92.964 75.946 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3957,7 +4018,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3968,7 +4029,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3979,7 +4040,7 @@
 			)
 		)
 		(property "Description" "Resistor, small symbol"
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3990,7 +4051,7 @@
 			)
 		)
 		(property "KLC_S3.3" ""
-			(at 90.17 36.83 90)
+			(at 90.17 74.93 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4001,7 +4062,7 @@
 			)
 		)
 		(property "KLC_S4.1" ""
-			(at 90.17 36.83 90)
+			(at 90.17 74.93 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4012,7 +4073,7 @@
 			)
 		)
 		(property "LCSC" "C2906861"
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4023,7 +4084,7 @@
 			)
 		)
 		(property "MFR" "FOJAN"
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4034,7 +4095,7 @@
 			)
 		)
 		(property "MPN" "FRC0402F1002TS"
-			(at 90.17 36.83 0)
+			(at 90.17 74.93 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4054,6 +4115,84 @@
 			(project "meko"
 				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
 					(reference "R48")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 90.17 78.74 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7cc1589b-4e21-4b34-b649-3837bf58e455")
+		(property "Reference" "#PWR0155"
+			(at 90.17 85.09 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 91.694 80.772 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 90.17 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 90.17 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 90.17 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "56920534-d71c-4cda-b934-7fb19a6ccad0")
+		)
+		(instances
+			(project "meko"
+				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
+					(reference "#PWR0155")
 					(unit 1)
 				)
 			)
@@ -5003,84 +5142,6 @@
 			(project "meko"
 				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
 					(reference "#PWR0121")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 99.06 68.58 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "d73b627e-54e7-44e2-ab5f-6d1f1a82b65c")
-		(property "Reference" "#PWR0123"
-			(at 92.71 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 96.266 68.58 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" ""
-			(at 99.06 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 99.06 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 99.06 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "aa07faf4-c277-4457-a366-e232d0f6e527")
-		)
-		(instances
-			(project "meko"
-				(path "/da54f10a-146b-4941-a9c7-55c7173bb101/45aa24d2-e0af-4ebb-a68a-61b6a12c0eec"
-					(reference "#PWR0123")
 					(unit 1)
 				)
 			)
