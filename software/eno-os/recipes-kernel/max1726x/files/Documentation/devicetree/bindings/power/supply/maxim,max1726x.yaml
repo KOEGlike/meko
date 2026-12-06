@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/power/supply/maxim,max1726x.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Maxim MAX1726x ModelGauge m5 EZ fuel gauge (vendor driver)
+
+maintainers:
+  - Marcell Balazs <koeglike@proton.me>
+
+description: |
+  Fuel gauge for single-cell Li-ion batteries (MAX17260, MAX17261, MAX17262,
+  MAX17263), as used by the out-of-tree Analog Devices driver
+  max1726x_battery v1.0.3 (recipes-kernel/max1726x).
+
+  This describes the properties exactly as that driver reads them. Most of
+  them have no vendor prefix and several are raw register values; both are
+  unusual for upstream bindings, but changing them means changing the driver.
+
+  After a power-on reset of the chip, the driver writes the battery model
+  selected by model-option:
+    1: EZ model (designcap, ichgterm, vempty, vcharge)
+    2: custom INI without OCV table (adds learncfg, fullsocthr, modelcfg,
+       rcomp0, tempco, qrtable*)
+    3: custom INI with OCV table (adds model-data, rcompseg, relaxcfg,
+       config, config2, tgain, toff, curve, dpacc)
+
+  Raw register values below are for the 10 mOhm sense resistor the chip's
+  datasheet recommends; with another rsense the per-bit values scale.
+
+properties:
+  compatible:
+    const: maxim,max1726x
+
+  reg:
+    const: 0x36
+
+  interrupts:
+    maxItems: 1
+    description:
+      The ALRT pin, an open-drain, active-low output. The driver always
+      requests it as falling-edge.
+
+  rsense:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Current sense resistor, in milliohm.
+    default: 10
+
+  model-option:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    enum: [1, 2, 3]
+    default: 1
+
+  # Alert thresholds. A missing property disables that alert.
+  talrt-min:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: Low temperature alert, in degrees Celsius.
+    minimum: -128
+    maximum: 127
+
+  talrt-max:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: High temperature alert, in degrees Celsius.
+    minimum: -128
+    maximum: 127
+
+  valrt-min:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Low voltage alert, in mV (20 mV steps).
+    maximum: 5100
+
+  valrt-max:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: High voltage alert, in mV (20 mV steps).
+    maximum: 5100
+
+  salrt-min:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Low state-of-charge alert, in percent.
+    maximum: 255
+
+  salrt-max:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: High state-of-charge alert, in percent.
+    maximum: 255
+
+  ialrt-min:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: Low (most negative) current alert, in mA.
+
+  ialrt-max:
+    $ref: /schemas/types.yaml#/definitions/int32
+    description: High current alert, in mA.
+
+  # EZ model (all options)
+  designcap:
+    $ref: /schemas/types.yaml#/definitions/uint16
+    description: DesignCap register; 0.5 mAh per bit with 10 mOhm.
+    default: 0x0bb8
+
+  ichgterm:
+    $ref: /schemas/types.yaml#/definitions/uint16
+    description: IChgTerm register; 156.25 uA per bit with 10 mOhm.
+    default: 0x0640
+
+  vempty:
+    $ref: /schemas/types.yaml#/definitions/uint16
+    description:
+      VEmpty register. Bits 15-7 are the empty voltage in 10 mV steps,
+      bits 6-0 the recovery voltage in 40 mV steps.
+    default: 0xa561
+
+  vcharge:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      Charge voltage, in mV. Above 4275 the driver selects the 4.35 V model.
+    default: 4300
+
+  # Custom INI (options 2 and 3): raw register values from Maxim's tools
+  learncfg:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  fullsocthr:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  modelcfg:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  dpacc:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  rcomp0:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  tempco:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  qrtable00:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  qrtable10:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  qrtable20:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  qrtable30:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  rcompseg:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  relaxcfg:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  config:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  config2:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  tgain:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  toff:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  curve:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  cvhalftime:
+    $ref: /schemas/types.yaml#/definitions/uint16
+  cvmixcap:
+    $ref: /schemas/types.yaml#/definitions/uint16
+
+  model-data:
+    $ref: /schemas/types.yaml#/definitions/uint16-array
+    description:
+      Option 3 model table, OCV table then X table. Ignored unless it has
+      exactly 32 entries.
+    minItems: 32
+    maxItems: 32
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        fuel-gauge@36 {
+            compatible = "maxim,max1726x";
+            reg = <0x36>;
+            interrupt-parent = <&gpio>;
+            interrupts = <31 IRQ_TYPE_EDGE_FALLING>;
+            rsense = <10>;
+            designcap = /bits/ 16 <0x0bb8>;     /* 1500 mAh */
+            ichgterm = /bits/ 16 <0x0640>;      /* 250 mA */
+            vempty = /bits/ 16 <0xa561>;        /* 3.3 V, recover at 3.88 V */
+            vcharge = <4200>;
+            valrt-min = <3000>;
+            salrt-min = <5>;
+        };
+    };

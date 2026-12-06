@@ -23,3 +23,33 @@ $out"
     done
 }
 addtask dtc_check after do_compile before do_install
+
+# Check the compiled device tree against the YAML bindings, like the kernel's
+# "make dtbs_check": the kernel's own bindings plus those of our out-of-tree
+# drivers, which keep them next to their sources in the kernel's layout.
+DEPENDS += "python3-dtschema-native"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../recipes-kernel/max1726x/files:"
+SRC_URI += "file://Documentation/devicetree/bindings/power/supply/maxim,max1726x.yaml"
+
+do_dt_validate() {
+    kernel_bindings=${STAGING_KERNEL_DIR}/Documentation/devicetree/bindings
+    our_bindings=${UNPACKDIR}/Documentation/devicetree/bindings
+
+    # Our bindings must themselves be valid binding documents
+    for yaml in $(find $our_bindings -name '*.yaml'); do
+        out=$(dt-doc-validate -u $kernel_bindings "$yaml" 2>&1) || bbfatal "invalid binding $yaml: $out"
+        [ -n "$out" ] && bbwarn "binding check for $(basename $yaml): $out"
+    done
+
+    dt-mk-schema -j $kernel_bindings $our_bindings > ${B}/processed-schema.json
+
+    for dtb in ${B}/*.dtb; do
+        out=$(dt-validate -s ${B}/processed-schema.json "$dtb" 2>&1) || bbfatal "dt-validate failed on $dtb: $out"
+        if [ -n "$out" ]; then
+            bbwarn "dt-validate warnings for $(basename $dtb):
+$out"
+        fi
+    done
+}
+addtask dt_validate after do_compile before do_install
