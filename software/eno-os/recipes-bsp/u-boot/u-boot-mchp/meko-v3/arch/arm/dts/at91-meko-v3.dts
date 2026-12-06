@@ -2,9 +2,77 @@
 /*
  * Device tree for the Meko V3 handheld (Microchip SAMA7D65), U-Boot.
  *
- * Only the boot essentials shared with Linux (meko-v3-common.dtsi, copied in
- * from recipes-bsp/meko-devicetree by the .bbappend). U-Boot-only additions
- * are in at91-meko-v3-u-boot.dtsi, which U-Boot includes automatically.
+ * The boot essentials shared with Linux come from meko-v3-common.dtsi (copied
+ * in from recipes-bsp/meko-devicetree by the .bbappend); below them are the
+ * U-Boot-only additions.
+ *
+ * Keep this file the only U-Boot device tree for the board: U-Boot would also
+ * include an at91-meko-v3-u-boot.dtsi automatically if one existed.
  */
 /dts-v1/;
 #include "meko-v3-common.dtsi"
+
+/ {
+	chosen {
+		bootph-all;
+	};
+
+	clocks {
+		slow_rc_osc: slow_rc_osc {
+			compatible = "fixed-clock";
+			#clock-cells = <0>;
+			clock-frequency = <32000>;
+		};
+	};
+
+	cpus {
+		cpu@0 {
+			clocks = <&pmc PMC_TYPE_CORE 8>, <&pmc PMC_TYPE_CORE 26>, <&main_xtal>;
+			clock-names = "cpu", "master", "xtal";
+		};
+	};
+
+	soc {
+		bootph-all;
+	};
+};
+
+&clk32k {
+	clocks = <&slow_rc_osc>, <&slow_xtal>;
+};
+
+&main_xtal {
+	bootph-all;
+};
+
+&pinctrl_uart6_default {
+	bootph-all;
+};
+
+&pioa {
+	bootph-all;
+};
+
+&pit64b0 {
+	bootph-all;
+};
+
+&pmc {
+	bootph-all;
+};
+
+&sdmmc1 {
+	assigned-clock-parents = <&pmc PMC_TYPE_CORE 27>; /* MCK1 div */
+};
+
+&slow_rc_osc {
+	bootph-all;
+};
+
+&slow_xtal {
+	bootph-all;
+};
+
+&uart6 {
+	bootph-all;
+};
