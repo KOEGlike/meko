@@ -16,6 +16,7 @@
 	aliases {
 		serial0 = &uart6;
 		mmc0 = &sdmmc1;
+		mmc1 = &sdmmc0;
 		i2c0 = &i2c0;
 	};
 
@@ -129,9 +130,19 @@
 &sdmmc1 {
 	bus-width = <4>;
 	no-1-8-v;
-	sdhci-caps-mask = <0x0 0x00200000>;	/* no high-speed mode, as on Microchip's board */
+	// sdhci-caps-mask = <0x0 0x00200000>;	/* no high-speed mode */
 	pinctrl-names = "default";
 	pinctrl-0 = <&pinctrl_sdmmc1_default>;
+	status = "okay";
+};
+
+/* External hotswap SD card: SDMMC1, 3.3 V I/O only */
+&sdmmc0 {
+	bus-width = <4>;
+	no-1-8-v;
+	// sdhci-caps-mask = <0x0 0x00200000>;	/* no high-speed mode */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_sdmmc0_default>;
 	status = "okay";
 };
 
@@ -170,6 +181,25 @@
 		ck-cd {
 			pinmux = <PIN_PB23__SDMMC1_CK>,
 				 <PIN_PB29__SDMMC1_CD>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	pinctrl_sdmmc0_default: sdmmc0-default {
+		cmd-data {
+			pinmux = <PIN_PA1__SDMMC0_CMD>,
+				 <PIN_PA3__SDMMC0_DAT0>,
+				 <PIN_PA4__SDMMC0_DAT1>,
+				 <PIN_PA9__SDMMC0_DAT2>,
+				 <PIN_PA10__SDMMC0_DAT3>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+
+		ck-cd {
+			pinmux = <PIN_PA0__SDMMC0_CK>,
+				 <PIN_PA16__SDMMC0_CD>;
 			slew-rate = <0>;
 			bias-disable;
 		};
