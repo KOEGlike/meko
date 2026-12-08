@@ -1,0 +1,15 @@
+[package]
+name = "waver-gui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+iced = { version = "0.14.0", default-features = false, features = [
+    "tiny-skia",
+    "wayland",     # for Weston/cage on the device, and your Wayland desktop
+    "crisp",       # snaps drawing to the pixel grid; good for the 1-bit panel
+    "web-colors",
+    "advanced",
+    "tokio",
+] }
+tokio = { version = "1", features = ["time"] }
