@@ -6,9 +6,10 @@
 	(paper "A3")
 	(title_block
 		(title "Power")
-		(date "2026-11-16")
+		(date "2026-12-10")
 		(rev "v3.0.0")
 		(company "Gensis")
+		(comment 1 "Website: https://gensis.xyz")
 	)
 	(lib_symbols
 		(symbol "BQ25640:BQ25640"
@@ -3973,6 +3974,18 @@
 		)
 	)
 	(rectangle
+		(start 224.79 38.1)
+		(end 275.59 66.04)
+		(stroke
+			(width 0.254)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "6feac443-e02c-4bd5-97e1-729cf3e57a01")
+	)
+	(rectangle
 		(start 64.77 69.85)
 		(end 160.02 143.51)
 		(stroke
@@ -4030,6 +4043,18 @@
 		)
 		(uuid "1a04fb1e-8bc2-4e65-85e2-8cae9a1eaf67")
 	)
+	(text "BACKUP SUPPLY SELECT"
+		(exclude_from_sim no)
+		(at 249.682 42.926 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.762)
+				(bold yes)
+			)
+		)
+		(uuid "30ae1ade-1bf2-476c-a982-73db5b15f650")
+	)
 	(text "0x6B"
 		(exclude_from_sim no)
 		(at 81.534 112.268 0)
@@ -4075,7 +4100,7 @@
 	)
 	(text "PMIC"
 		(exclude_from_sim no)
-		(at 178.816 74.676 0)
+		(at 171.704 74.422 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -6034,7 +6059,7 @@
 	)
 	(wire
 		(pts
-			(xy 358.14 218.44) (xy 359.41 218.44)
+			(xy 246.38 48.26) (xy 247.65 48.26)
 		)
 		(stroke
 			(width 0)
@@ -6564,6 +6589,16 @@
 	)
 	(wire
 		(pts
+			(xy 137.16 177.8) (xy 130.81 177.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c0a0a322-7188-4bea-adff-529629c2b966")
+	)
+	(wire
+		(pts
 			(xy 124.46 185.42) (xy 130.81 185.42)
 		)
 		(stroke
@@ -6634,7 +6669,7 @@
 	)
 	(wire
 		(pts
-			(xy 359.41 218.44) (xy 359.41 219.71)
+			(xy 247.65 48.26) (xy 247.65 49.53)
 		)
 		(stroke
 			(width 0)
@@ -6704,7 +6739,7 @@
 	)
 	(wire
 		(pts
-			(xy 363.22 224.79) (xy 364.49 224.79)
+			(xy 251.46 54.61) (xy 252.73 54.61)
 		)
 		(stroke
 			(width 0)
@@ -6804,7 +6839,7 @@
 	)
 	(wire
 		(pts
-			(xy 358.14 231.14) (xy 359.41 231.14)
+			(xy 246.38 60.96) (xy 247.65 60.96)
 		)
 		(stroke
 			(width 0)
@@ -7104,7 +7139,7 @@
 	)
 	(wire
 		(pts
-			(xy 359.41 231.14) (xy 359.41 229.87)
+			(xy 247.65 60.96) (xy 247.65 59.69)
 		)
 		(stroke
 			(width 0)
@@ -7301,6 +7336,16 @@
 			(justify left bottom)
 		)
 		(uuid "a478c56d-9563-47bf-b2c0-4545895719f7")
+	)
+	(label "-BATT"
+		(at 132.08 177.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "af5103f2-7cf1-4ece-9cf9-d9998ba95aea")
 	)
 	(label "SW"
 		(at 129.54 91.44 0)
@@ -8366,7 +8411,7 @@
 	)
 	(symbol
 		(lib_id "Jumper:SolderJumper_3_Bridged12")
-		(at 359.41 224.79 90)
+		(at 247.65 54.61 90)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -8377,7 +8422,7 @@
 		(dnp no)
 		(uuid "18923a0c-e940-46d4-ad0d-f0e2c8529460")
 		(property "Reference" "JP2"
-			(at 357.632 226.06 90)
+			(at 245.872 55.88 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8388,7 +8433,7 @@
 			)
 		)
 		(property "Value" "VBATSEL"
-			(at 357.632 223.52 90)
+			(at 245.872 53.34 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8399,7 +8444,7 @@
 			)
 		)
 		(property "Footprint" "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm"
-			(at 359.41 224.79 0)
+			(at 247.65 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8410,7 +8455,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 374.65 224.79 0)
+			(at 262.89 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8421,7 +8466,7 @@
 			)
 		)
 		(property "Description" "3-pole Solder Jumper, pins 1+2 closed/bridged"
-			(at 372.11 224.79 0)
+			(at 260.35 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10358,7 +10403,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 364.49 224.79 270)
+		(at 252.73 54.61 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10368,7 +10413,7 @@
 		(dnp no)
 		(uuid "53155393-0a89-4674-8f17-aeb278940b59")
 		(property "Reference" "#PWR044"
-			(at 360.68 224.79 0)
+			(at 248.92 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10379,7 +10424,7 @@
 			)
 		)
 		(property "Value" "+VBAT_SAMA"
-			(at 367.538 224.79 90)
+			(at 255.778 54.61 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10390,7 +10435,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 364.49 224.79 0)
+			(at 252.73 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10401,7 +10446,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 364.49 224.79 0)
+			(at 252.73 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10412,7 +10457,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 364.49 224.79 0)
+			(at 252.73 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10727,7 +10772,7 @@
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
-		(at 130.81 177.8 270)
+		(at 137.16 177.8 270)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -10738,7 +10783,7 @@
 		(dnp no)
 		(uuid "57744f6f-d760-4e8c-adca-40241c796a62")
 		(property "Reference" "TP26"
-			(at 135.382 177.8 90)
+			(at 141.732 177.8 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10749,7 +10794,7 @@
 			)
 		)
 		(property "Value" "HPM"
-			(at 133.35 177.546 90)
+			(at 139.7 177.546 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10761,7 +10806,7 @@
 			)
 		)
 		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
-			(at 130.81 172.72 0)
+			(at 137.16 172.72 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10772,7 +10817,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 130.81 172.72 0)
+			(at 137.16 172.72 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10783,7 +10828,7 @@
 			)
 		)
 		(property "Description" "test point"
-			(at 130.81 177.8 0)
+			(at 137.16 177.8 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12342,7 +12387,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 358.14 231.14 90)
+		(at 246.38 60.96 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12352,7 +12397,7 @@
 		(dnp no)
 		(uuid "843e2e08-8b46-444c-af65-9cd68df5dc4e")
 		(property "Reference" "#PWR022"
-			(at 361.95 231.14 0)
+			(at 250.19 60.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12363,7 +12408,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 352.044 231.14 90)
+			(at 240.284 60.96 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12373,7 +12418,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 358.14 231.14 0)
+			(at 246.38 60.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12384,7 +12429,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 358.14 231.14 0)
+			(at 246.38 60.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12395,7 +12440,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 358.14 231.14 0)
+			(at 246.38 60.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13685,7 +13730,7 @@
 	)
 	(symbol
 		(lib_id "power:+BATT")
-		(at 358.14 218.44 90)
+		(at 246.38 48.26 90)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -13696,7 +13741,7 @@
 		(dnp no)
 		(uuid "9ac13929-0571-4fae-b5c7-f1218aaca8d4")
 		(property "Reference" "#PWR019"
-			(at 361.95 218.44 0)
+			(at 250.19 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13707,7 +13752,7 @@
 			)
 		)
 		(property "Value" "+1V8_BATT_CPU"
-			(at 347.726 218.44 90)
+			(at 235.966 48.26 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13717,7 +13762,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 358.14 218.44 0)
+			(at 246.38 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13728,7 +13773,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 358.14 218.44 0)
+			(at 246.38 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13739,7 +13784,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+BATT\""
-			(at 358.14 218.44 0)
+			(at 246.38 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
