@@ -139,15 +139,15 @@ As part of this project I PR-ed in a [footprint](https://gitlab.com/kicad/librar
 
 The hardware was 100% _Human Designed™_ .
 
-AI was used as a review tool, it cought simple hardware mistakes, which flew over my head. It also produced a bunch of false info. It's output can be seen in [hardware/CLAUDE_DESIGN_REVIEW.md](hardware/CLAUDE_DESIGN_REVIEW.md), read with caution.
+AI was used as a review tool, it cought simple hardware mistakes, which flew over my head. It also produced a bunch of false info. Its output can be seen in [hardware/CLAUDE_DESIGN_REVIEW.md](hardware/CLAUDE_DESIGN_REVIEW.md), read with caution.
 
 AI was also used to find datasheets, as a tool to point me in the right direction, and to fix my horrible grammar.
 
-AI-assisted coding was used, all code which is part of the core OS was reviewed and read.
+AI-assisted coding was used. All code that was produced by AI and is part of the core OS was reviewed and read by me.
 
 ## Journals
 
-Each versions has a detailed journal:
+Each version has a detailed journal:
 
 [V3 journal](JOURNAL.md)
 
