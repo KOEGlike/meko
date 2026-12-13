@@ -2,7 +2,7 @@
 > V3 is a WIP, if you want updates follow my [journal](JOURNAL.md). Check out the [v2 branch](https://github.com/KOEGlike/meko/tree/v2) for a completed project
 
 <p align="center">
-    <h1>Meko <img src="images/logo/logo1.svg" alt="Meko logo" height="48" align="center"></h1>
+    <h1>Meko <img src="images/logo/logo1.svg" alt="Meko logo" height="100" align="center"></h1>
     <i>A Linux handheld with ddr3, a 70Hz e-paper display and a haptic touchpad</i>
     <br/>
     <img src="images/renders/assembled.webp" alt="hero" height="500"/>
