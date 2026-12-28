@@ -1,5 +1,5 @@
 > [!CAUTION]
-> This file was made by Claude, and it contains mistakes. Do you your research PLS before trusting any of this. It might contain some hot bs.
+> This file was made by Claude, and it contains mistakes. Do your research PLS before trusting any of this. It contains hot bs.
 
 # Meko v3: Hardware Design Review
 
